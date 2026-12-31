@@ -10,3 +10,4 @@ __pycache__/
 /deepvecfont-v2/data/font_sfds/eng/test
 /deepvecfont-v2/data/font_sfds/rus/test
 /deepvecfont-v2/data/font_sfds/rus/train
+/deepvecfont-v2/experiments/dvf_rus_8shot_main_model
