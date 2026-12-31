@@ -1,0 +1,2 @@
+Epoch: 0/600, Batch: 49/129, Loss: 10.058306, img_l1_loss: 1.845919, img_pt_c_loss: 0.320081, svg_total_loss: 3.898402, svg_cmd_loss: 0.765167, svg_args_loss: 2.677090, svg_smooth_loss: 0.008435, svg_aux_loss: 0.447710, lr: 0.000100, Step: 50
+Epoch: 0/600, Batch: 99/129, Loss: 10.775085, img_l1_loss: 1.724049, img_pt_c_loss: 0.285471, svg_total_loss: 4.388857, svg_cmd_loss: 0.902308, svg_args_loss: 3.049828, svg_smooth_loss: 0.008025, svg_aux_loss: 0.428697, lr: 0.000100, Step: 100

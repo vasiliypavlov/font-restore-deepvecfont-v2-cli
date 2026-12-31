@@ -1,0 +1,21 @@
+# Основные зависимости для локального CLI DeepVecFont-v2 + fontTools (без FontForge)
+torch
+torchvision
+numpy
+Pillow
+fonttools
+opencv-python
+easyocr
+matplotlib
+scipy
+scikit-image
+tensorboardX
+einops
+tqdm
+timm
+python-bidi
+pyclipper
+ninja
+
+# Необязательная зависимость (для ускоренного рендера SVG; без неё работает встроенный pure-Python рендер)
+# cairosvg

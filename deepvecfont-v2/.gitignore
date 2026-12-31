@@ -1,0 +1,125 @@
+# ============================================================
+# deepvecfont-v2/.gitignore
+# Правила действуют только внутри deepvecfont-v2/
+# ============================================================
+
+# ---------- Шрифты ----------
+*.ttf
+*.otf
+*.ttc
+*.otc
+*.woff
+*.woff2
+*.eot
+*.pfb
+*.pfa
+*.afm
+*.pfm
+*.fon
+*.fnt
+*.pcf
+*.bdf
+*.sfd
+
+# ---------- Изображения (растровые) ----------
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.tif
+*.tiff
+*.webp
+*.ico
+*.ppm
+*.pgm
+*.pbm
+*.tga
+*.psd
+*.xcf
+
+# ---------- Изображения (векторные) ----------
+*.svg
+*.svgz
+*.eps
+*.ai
+*.cdr
+*.sketch
+*.fig
+
+# ---------- PDF / документы с растром ----------
+*.pdf
+
+# ---------- Данные / кэши ----------
+*.npz
+*.npy
+*.pkl
+*.pickle
+*.h5
+*.hdf5
+
+# ---------- Чекпоинты ----------
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.safetensors
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+pip-wheel-metadata/
+.venv/
+venv/
+ENV/
+env/
+
+# ---------- Jupyter / Colab ----------
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# ---------- IDE / OS ----------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Временные / служебные ----------
+temp_extracted/
+temp_extracted_v*/
+temp_*/
+*.tmp
+*.log
+*.bak
+*.orig
+
+# ---------- Локальные конфиги ----------
+.env
+.env.local
+*.local
+
+# ---------- Манифесты датасета ----------
+manifest.csv

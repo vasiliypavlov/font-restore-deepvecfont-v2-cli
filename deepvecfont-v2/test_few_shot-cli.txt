@@ -1,0 +1,16 @@
+set DVF2_TARGET_CHAR_IDS=0&& python test_few_shot.py --mode test --name_exp dvf_base_exp_eng --model_name main_model --language eng --char_num 52 --batch_size 1 --n_samples 1 --name_ckpt <ИМЯ_ФАЙЛА_ЧЕКПОИНТА>
+
+python test_few_shot.py --mode test --name_exp dvf_base_exp_eng --model_name main_model --language eng --char_num 52 --batch_size 1 --n_samples 20 --name_ckpt "E:\deepvecfont_v2_cli\600.ckpt"
+
+
+Дополнительно: смена опорных букв (опционально)
+
+По умолчанию для английского языка модель использует 4 референсных символа (--ref_nshot 4, обычно это A, B, C, D или аналогичный набор из options.py). Если захотите проверить генерацию с других опорных букв, добавьте флаг --ref_char_ids (индексы 0–25 для A–Z, 26–51 для a–z), 
+
+например:
+
+python test_few_shot.py --mode test --name_exp dvf_base_exp_eng --model_name main_model --language eng --char_num 52 --batch_size 1 --n_samples 20 --ref_nshot 4 --ref_char_ids 0,7,14,17 --name_ckpt <ИМЯ_ФАЙЛА_ЧЕКПОИНТА>
+
+python test_few_shot.py --mode test --name_exp dvf_base_exp_eng --model_name main_model --language eng --char_num 52 --batch_size 1 --n_samples 50 --ref_nshot 8 --ref_char_ids 0,7,14,21,26,32,33,40 --name_ckpt "E:\deepvecfont_v2_cli\600.ckpt"
+
+python test_few_shot.py --mode test --name_exp dvf_base_exp_eng --model_name main_model --language eng --char_num 52 --batch_size 1 --n_samples 50 --ref_nshot 4 --ref_char_ids 7,14,26,32 --name_ckpt "E:\deepvecfont_v2_cli\600.ckpt"

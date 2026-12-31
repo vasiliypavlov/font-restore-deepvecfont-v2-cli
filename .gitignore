@@ -1,0 +1,12 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+
+#checkpoints
+*.ckpt
+/dvf2_work
+600.ckpt_syn_merge_0.html
+/deepvecfont-v2/data/font_sfds/eng/log
+/deepvecfont-v2/data/font_sfds/eng/test
+/deepvecfont-v2/data/font_sfds/rus/test
+/deepvecfont-v2/data/font_sfds/rus/train
