@@ -1,4 +1,5 @@
 # python train.py --mode train --name_exp dvf_rus_8shot --model_name main_model --language rus --char_num 64 --max_seq_len 81 --ref_nshot 8 --ref_char_ids 0,2,13,14,32,36,42,46 --batch_size 8 --n_epochs 600 --lr 0.0001 --freq_ckpt 100
+# Возобнавление обучения: python train.py --mode train --name_exp dvf_rus_8shot --model_name main_model --language rus --char_num 64 --max_seq_len 81 --ref_nshot 8 --ref_char_ids 0,2,13,14,32,36,42,46 --batch_size 8 --n_epochs 600 --lr 0.0001 --freq_ckpt 100 --ckpt_path experiments\dvf_rus_8shot_main_model\checkpoints\<ИМЯ_ФАЙЛА>.ckpt
 
 
 

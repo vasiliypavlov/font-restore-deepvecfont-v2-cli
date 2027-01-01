@@ -78,6 +78,8 @@ CYRILLIC_STYLE_GROUPS = [
     ["В", "Р", "Б", "З", "Я", "в", "р", "б", "з", "я"],
 ]
 
+CYRILLIC_BASE_REFS_8: Tuple[str, ...] = ("А", "В", "Н", "О", "а", "д", "к", "о")
+
 CHAR_TO_ID = {ch: idx for idx, ch in enumerate(ALL_LATIN)}
 ID_TO_CHAR = {idx: ch for idx, ch in enumerate(ALL_LATIN)}
 ACTIVE_SCRIPT = "latin"
@@ -154,6 +156,11 @@ def configure_active_charset(
         ACTIVE_SPECIMEN_LOWER = "the quick brown fox jumps over the lazy dog"
 
     return ACTIVE_SCRIPT
+
+
+def active_dvf2_language() -> str:
+    """Возвращает код языка DeepVecFont-v2 ('rus' для кириллицы, 'eng' иначе)."""
+    return "rus" if ACTIVE_SCRIPT == "cyrillic" else "eng"
 
 
 def _load_ui_font(size: int = 16):
@@ -1618,6 +1625,12 @@ def _dummy_placeholder_contours(ascent: float = 800.0) -> List[List[Tuple]]:
     return [[("M", (x0, y0)), ("L", (x0 + s, y0)), ("L", (x0 + s, y0 + s)), ("L", (x0, y0 + s)), ("Z",)]]
 
 
+def _tmp_glyph_name(ch: str) -> str:
+    """Возвращает безопасное ASCII-имя глифа для таблицы post (format 2.0 поддерживает только latin-1)."""
+    cp = ord(ch)
+    return f"g_{ch}" if cp < 128 else f"uni{cp:04X}"
+
+
 def build_dvf2_input_ttf(
     letters_map: Dict[str, str],
     out_ttf_path: str,
@@ -1627,7 +1640,7 @@ def build_dvf2_input_ttf(
     """
     Собирает временный .ttf (upm=1000, ascent=800, descent=-200) с реальными
     векторизованными буквами (из картинок) и лёгкими заглушками в отсутствующих слотах,
-    чтобы data_utils/write_data_to_dirs.py корректно сформировал все 52 позиции (A-Z, a-z).
+    чтобы data_utils/write_data_to_dirs.py корректно сформировал все позиции активного алфавита.
     """
     from fontTools.fontBuilder import FontBuilder
     from fontTools.pens.cu2quPen import Cu2QuPen
@@ -1636,10 +1649,10 @@ def build_dvf2_input_ttf(
     upm = 1000
     ascent = 800
     descent = -200
-    glyph_order = [".notdef", "space"] + [f"g_{ch}" for ch in ALL_LATIN]
+    glyph_order = [".notdef", "space"] + [_tmp_glyph_name(ch) for ch in ALL_LATIN]
     cmap = {32: "space"}
     for ch in ALL_LATIN:
-        cmap[ord(ch)] = f"g_{ch}"
+        cmap[ord(ch)] = _tmp_glyph_name(ch)
 
     glyphs = {}
     metrics = {}
@@ -1659,7 +1672,7 @@ def build_dvf2_input_ttf(
             raw_cache[ch] = (cs, bb)
 
     for ch in ALL_LATIN:
-        gname = f"g_{ch}"
+        gname = _tmp_glyph_name(ch)
         if ch in raw_cache:
             cs, (x0, y0, x1, y1) = raw_cache[ch]
             bw, bh = x1 - x0, y1 - y0
@@ -1732,13 +1745,13 @@ def prepare_complete_latin_ttf(source_font_path: str, out_ttf_path: str) -> None
     hmtx = src["hmtx"]
 
     ascent, descent = 800, -200
-    glyph_order = [".notdef", "space"] + [f"g_{ch}" for ch in ALL_LATIN]
+    glyph_order = [".notdef", "space"] + [_tmp_glyph_name(ch) for ch in ALL_LATIN]
     cmap = {32: "space"}
     glyphs = {".notdef": TTGlyphPen(None).glyph(), "space": TTGlyphPen(None).glyph()}
     metrics = {".notdef": (500, 0), "space": (350, 0)}
 
     for ch in ALL_LATIN:
-        gname = f"g_{ch}"
+        gname = _tmp_glyph_name(ch)
         cp = ord(ch)
         cmap[cp] = gname
         has_glyph = False
@@ -1761,13 +1774,15 @@ def prepare_complete_latin_ttf(source_font_path: str, out_ttf_path: str) -> None
         if not has_glyph:
             # Используем существующий эталонный глиф как донор (как в рабочей Colab-версии),
             # чтобы не вносить искусственные квадраты в статистику relax_rep / phase 2.
-            donor_pool = [c for c in ("H", "E", "L", "I", "O", "A", "T", "F", "C", "N") if f"g_{c}" in glyphs and c != ch]
+            donor_pref = CYRILLIC_BASE_REFS_8 if ACTIVE_SCRIPT == "cyrillic" else ("H", "E", "L", "I", "O", "A", "T", "F", "C", "N")
+            donor_pool = [c for c in donor_pref if _tmp_glyph_name(c) in glyphs and c != ch]
             if not donor_pool:
-                donor_pool = [c for c in ALL_LATIN if f"g_{c}" in glyphs and c != ch]
+                donor_pool = [c for c in ALL_LATIN if _tmp_glyph_name(c) in glyphs and c != ch]
             if donor_pool:
                 d_ch = donor_pool[1] if (ch == "B" and len(donor_pool) > 1) else donor_pool[0]
-                glyphs[gname] = glyphs[f"g_{d_ch}"]
-                metrics[gname] = metrics[f"g_{d_ch}"]
+                d_gn = _tmp_glyph_name(d_ch)
+                glyphs[gname] = glyphs[d_gn]
+                metrics[gname] = metrics[d_gn]
             else:
                 tt_pen = TTGlyphPen(None)
                 q_pen = Cu2QuPen(tt_pen, max_err=1.0, reverse_direction=False)
@@ -1903,12 +1918,13 @@ def _dump_wdd_diagnostics(wdd_path: str, rr_path: str, data_root: str, font_sfds
                           wdd_res: Optional[subprocess.CompletedProcess],
                           rr_res: Optional[subprocess.CompletedProcess],
                           dst_sfd: str,
-                          dst_sfd_dir: str = "") -> str:
-    lines = ["После write_data_to_dirs.py и relax_rep.py не создана папка eng/test/0."]
+                          dst_sfd_dir: str = "",
+                          lang: str = "eng") -> str:
+    lines = [f"После write_data_to_dirs.py и relax_rep.py не создана папка {lang}/test/0."]
     lines.append("--- Дерево vecfont_dataset ---")
     for root_d, dirs_d, files_d in os.walk(data_root):
         lines.append(f"  {os.path.relpath(root_d, data_root)}: dirs={dirs_d} files={files_d[:12]}")
-    lines.append("--- Дерево font_sfds/eng/test ---")
+    lines.append(f"--- Дерево font_sfds/{lang}/test ---")
     for root_d, dirs_d, files_d in os.walk(font_sfds_test):
         szs = [f"{fn}({os.path.getsize(os.path.join(root_d, fn))}B)" for fn in sorted(files_d)[:12]]
         suffix = f" ...(+{len(files_d) - 12})" if len(files_d) > 12 else ""
@@ -1925,7 +1941,7 @@ def _dump_wdd_diagnostics(wdd_path: str, rr_path: str, data_root: str, font_sfds
             lines.append("STDOUT: " + rr_res.stdout.strip()[-800:])
         if (rr_res.stderr or "").strip():
             lines.append("STDERR: " + rr_res.stderr.strip()[-800:])
-    # Содержимое data/font_sfds/eng/log/ (точные причины отбраковки глифов/шрифтов)
+    # Содержимое data/font_sfds/<lang>/log/ (точные причины отбраковки глифов/шрифтов)
     log_dir = os.path.abspath(os.path.join(font_sfds_test, os.pardir, "log"))
     if os.path.isdir(log_dir):
         log_files = sorted(glob.glob(os.path.join(log_dir, "*")))
@@ -1986,10 +2002,9 @@ def _dump_wdd_diagnostics(wdd_path: str, rr_path: str, data_root: str, font_sfds
 
 def restrict_ttf_to_selected_refs(ttf_path: str, selected_refs: Sequence[str], out_ttf_path: str) -> Tuple[str, Dict[str, int]]:
     """
-    Оставляет в dvf2_input.ttf только выбранные 4 эталонные буквы, а остальные 48 слотов
+    Оставляет в dvf2_input.ttf только выбранные эталонные буквы, а остальные слоты
     заполняет самым компактным эталоном-донором (для 'B' — вторым по компактности),
-    полностью повторяя рабочую схему Colab Cell 6 и предотвращая отбраковку шрифта
-    из-за длинных кривых на неиспользуемых буквах.
+    предотвращая отбраковку шрифта из-за длинных кривых на неиспользуемых буквах.
     """
     from fontTools.fontBuilder import FontBuilder
     from fontTools.pens.recordingPen import DecomposingRecordingPen
@@ -2030,13 +2045,16 @@ def restrict_ttf_to_selected_refs(ttf_path: str, selected_refs: Sequence[str], o
     donor_main = ordered[0]
     donor_alt = ordered[1] if len(ordered) > 1 else ordered[0]
 
-    glyph_order = [".notdef", "space"] + [f"g_{ch}" for ch in ALL_LATIN]
+    def _tmp_gname(c: str) -> str:
+        return f"g_{c}" if ord(c) < 128 else f"uni{ord(c):04X}"
+
+    glyph_order = [".notdef", "space"] + [_tmp_gname(ch) for ch in ALL_LATIN]
     new_cmap = {32: "space"}
     new_glyphs = {".notdef": TTGlyphPen(None).glyph(), "space": TTGlyphPen(None).glyph()}
     new_metrics = {".notdef": (500, 0), "space": (350, 0)}
 
     for ch in ALL_LATIN:
-        gn = f"g_{ch}"
+        gn = _tmp_gname(ch)
         new_cmap[ord(ch)] = gn
         if ch in ref_glyphs:
             new_glyphs[gn], new_metrics[gn] = ref_glyphs[ch]
@@ -2109,7 +2127,7 @@ def write_sfd_from_ttfont(ttf_path: str, sfd_path: str) -> None:
         gset[gname].draw(rec)
         rec.replay(t_pen)
 
-        blocks.append(f"StartChar: {ch}")
+        blocks.append(f"StartChar: {ch if cp < 128 else f'uni{cp:04X}'}")
         blocks.append(f"Encoding: {cp} {cp} {idx}")
         blocks.append(f"Width: {adv}")
         blocks.append("Flags: W")
@@ -2252,7 +2270,7 @@ def _format_sfd_op(cmd: str, args: Sequence[float]) -> str:
 
 def _simplify_sfd_lines(lines: Sequence[str], max_cmds: int = 48) -> List[str]:
     """
-    Ужимает список команд SFD (m/l/c) до max_cmds <= 48 (под лимит svg_utils.MAX_SEQ_LEN = 50),
+    Ужимает список команд SFD (m/l/c) до max_cmds (например, 48 для max_seq_len=51 или 80 для max_seq_len=81),
     минимально искажая форму эталона:
       1. Внутри каждого контура последовательно схлопывает пары соседних сегментов с наименьшей
          геометрической ошибкой (l+l->l, c+l->c, l+c->c, c+c->c).
@@ -2365,8 +2383,8 @@ def write_per_glyph_sfds_from_ttfont(
     """
     Записывает отдельные .sfd и .txt файлы по одной букве БЕЗ FontForge в точном формате
     официального DeepVecFont-v2 (convert_ttf_to_sfd.py + write_data_to_dirs.py):
-      • {font_id}_{char_id:02d}.sfd (<= 48 команд, под svg_utils.MAX_SEQ_LEN = 50)
-      • {font_id}_{char_id:02d}.txt (ровно 5 строк: 65 / width / vwidth / char_id / font_id)
+      • {font_id}_{char_id:02d}.sfd (<= max_cmds команд, под max_seq_len чекпоинта)
+      • {font_id}_{char_id:02d}.txt (ровно 5 строк: unicode / width / vwidth / char_id / font_id)
     Возвращает словарь {char: num_sfd_ops}.
     """
     import json as _json
@@ -2413,13 +2431,14 @@ def write_per_glyph_sfds_from_ttfont(
 
         stem = f"{font_id}_{idx:0{width_digits}d}" if uses_font_id_prefix else f"{idx:0{width_digits}d}"
 
+        sfd_char_name = ch if cp < 128 else f"uni{cp:04X}"
         if sfd_has_header:
             lines = [
                 "SplineFontDB: 3.0",
                 f"Ascent: {ascent}",
                 f"Descent: {descent}",
-                "StartChar: A",
-                "Encoding: 65 65 0",
+                f"StartChar: {sfd_char_name}",
+                f"Encoding: {cp} {cp} 0",
                 f"Width: {adv}",
                 "Flags: W",
                 "LayerCount: 2",
@@ -2442,7 +2461,7 @@ def write_per_glyph_sfds_from_ttfont(
                     "font_id": font_id,
                     "char_id": idx,
                     "char": ch,
-                    "unicode": 65,
+                    "unicode": cp,
                     "width": adv,
                     "ascent": ascent,
                     "descent": descent,
@@ -2454,7 +2473,7 @@ def write_per_glyph_sfds_from_ttfont(
             else:
                 # Точный 5-строчный контракт convert_ttf_to_sfd.py (строки 60-64) и write_data_to_dirs.py (строки 54-58)
                 txt_content = (
-                    "65\n"
+                    f"{cp}\n"
                     f"{adv}\n"
                     "1000\n"
                     f"{idx:0{width_digits}d}\n"
@@ -2583,34 +2602,65 @@ def detect_ckpt_meta(ckpt_path: str, default_nshot: int = 4) -> Dict[str, Option
         state = obj.get("model", obj) if isinstance(obj, dict) else {}
         if not isinstance(state, dict):
             return meta
-        w_img = state.get("img_encoder.encode.0.weight")
+        norm_state = {
+            (k[7:] if isinstance(k, str) and k.startswith("module.") else k): v
+            for k, v in state.items()
+        }
+        w_img = norm_state.get("img_encoder.encode.0.weight")
         if w_img is not None and len(w_img.shape) >= 2:
             meta["ref_nshot"] = int(w_img.shape[1])
-        # Попытка вычислить char_num из ImageDecoder (input_nc = bottleneck_bits + char_num)
-        for k in ("img_decoder.decode.0.weight", "img_decoder.fc.weight", "img_decoder.main.0.weight"):
-            t = state.get(k)
-            if t is not None and len(t.shape) >= 2:
-                in_ch = int(t.shape[1])
-                if 540 <= in_ch <= 768:
-                    cand = in_ch - 512
-                    if 20 <= cand <= 256:
-                        meta["char_num"] = cand
-                        break
+
+        # 1) Самый надёжный источник char_num: Transformer_decoder.cls_embedding = nn.Embedding(char_num, 512)
+        for k in ("transformer_seqdec.cls_embedding.weight", "cls_embedding.weight"):
+            t = norm_state.get(k)
+            if t is not None and getattr(t, "ndim", 0) == 2:
+                n_cls = int(t.shape[0])
+                if 20 <= n_cls <= 256:
+                    meta["char_num"] = n_cls
+                    break
+
+        # 2) ImageDecoder.decode.0 — это ConvTranspose2d(in_ch=bottleneck+char_num, out_ch, k, k)
+        #    У ConvTranspose2d.weight форма (in_ch, out_ch, kH, kW), т.е. in_ch = shape[0].
         if meta["char_num"] is None:
-            for k, t in state.items():
-                if "char" in k.lower() and "emb" in k.lower() and getattr(t, "ndim", 0) == 2:
+            for k in ("img_decoder.decode.0.weight", "img_decoder.fc.weight", "img_decoder.main.0.weight"):
+                t = norm_state.get(k)
+                if t is not None and len(t.shape) >= 2:
+                    c_in = int(t.shape[0]) if len(t.shape) == 4 else int(t.shape[1])
+                    if not (540 <= c_in <= 768):
+                        c_in = int(t.shape[1])
+                    if 540 <= c_in <= 768:
+                        cand = c_in - 512
+                        if 20 <= cand <= 256:
+                            meta["char_num"] = cand
+                            break
+
+        if meta["char_num"] is None:
+            for k, t in norm_state.items():
+                kl = k.lower()
+                if ("char" in kl or "cls" in kl) and "emb" in kl and getattr(t, "ndim", 0) == 2:
                     n_cls = int(t.shape[0])
                     if 20 <= n_cls <= 256:
                         meta["char_num"] = n_cls
                         break
-        # Попытка вычислить max_seq_len из PositionalEncoding (буфер posr.pe: [max_seq_len, 1, d_model])
-        for k, t in state.items():
+
+        # 3) max_seq_len из PositionalEncoding:
+        #    transformer_main.posr.pe имеет длину == max_seq_len (напр. 51 или 81),
+        #    а SVG_embedding.pos_encoding.pe имеет длину == max_seq_len + 1 (напр. 52 или 82).
+        for k, t in norm_state.items():
             kl = k.lower()
-            if kl.endswith(".pe") and getattr(t, "ndim", 0) == 3 and ("posr" in kl or "pos" in kl):
+            if kl.endswith("posr.pe") and getattr(t, "ndim", 0) == 3:
                 cand_len = int(t.shape[0])
                 if 16 <= cand_len <= 256:
                     meta["max_seq_len"] = cand_len
                     break
+        if meta["max_seq_len"] is None:
+            for k, t in norm_state.items():
+                kl = k.lower()
+                if kl.endswith("pos_encoding.pe") and getattr(t, "ndim", 0) == 3:
+                    cand_len = int(t.shape[0]) - 1
+                    if 16 <= cand_len <= 256:
+                        meta["max_seq_len"] = cand_len
+                        break
     except Exception:
         pass
     return meta
@@ -2726,6 +2776,14 @@ def select_diverse_refs(
         )
 
     selected: List[str] = []
+    # Для 8-shot кириллицы предпочитаем базовый обучающий набор чекпоинта (А, В, Н, О, а, д, к, о)
+    if ACTIVE_SCRIPT == "cyrillic" and n_shot == len(CYRILLIC_BASE_REFS_8):
+        for ch in CYRILLIC_BASE_REFS_8:
+            if ch in avail_set and ch not in selected:
+                selected.append(ch)
+        if len(selected) == n_shot:
+            return sorted(selected, key=lambda c: CHAR_TO_ID[c])
+
     for grp in ACTIVE_STYLE_GROUPS:
         if len(selected) >= n_shot:
             break
@@ -2816,15 +2874,32 @@ def generate_diverse_ref_quads(
         result.append(uniq)
         return True
 
-    # 1) Сдвиги по 4 стилевым группам (прямые / овалы / диагонали / кривые), начиная с самых простых
+    # 0) Для 8-shot кириллицы первым всегда предлагаем базовый обучающий набор (А, В, Н, О, а, д, к, о)
+    if ACTIVE_SCRIPT == "cyrillic" and n_shot == len(CYRILLIC_BASE_REFS_8):
+        if all(c in avail_set for c in CYRILLIC_BASE_REFS_8):
+            _try_add(CYRILLIC_BASE_REFS_8)
+
+    # 1) Сдвиги по стилевым группам (прямые / овалы / диагонали / кривые), начиная с самых простых.
+    #    При n_shot > числа групп (например, 8-shot при 4 группах) добираем по кругу с разными смещениями.
     grp_avail = [sorted([c for c in g if c in avail_set], key=_sort_key) for g in ACTIVE_STYLE_GROUPS]
     non_empty = [g for g in grp_avail if g]
-    if len(non_empty) >= n_shot:
+    if non_empty:
         max_depth = max(len(g) for g in non_empty)
+        n_grp = len(non_empty)
         for shift in range(max_depth * 3):
             if len(result) >= count:
                 break
-            pick = [non_empty[gi][(shift + gi) % len(non_empty[gi])] for gi in range(n_shot)]
+            pick: List[str] = []
+            seen_pick = set()
+            for slot in range(n_shot):
+                g = non_empty[slot % n_grp]
+                round_idx = slot // n_grp
+                for step_off in range(len(g)):
+                    cand = g[(shift + slot + round_idx + step_off) % len(g)]
+                    if cand not in seen_pick:
+                        seen_pick.add(cand)
+                        pick.append(cand)
+                        break
             _try_add(pick)
 
     # 2) Детерминированные равномерные комбинации по всему алфавиту
@@ -2892,11 +2967,11 @@ def run_dvf2_pipeline(
 ) -> str:
     """
     Полный мост к DeepVecFont-v2 (без FontForge), выровненный с рабочей Colab-версией:
-      1. Создаёт data/char_set/eng.txt и чистые каталоги data/{raw_fonts,font_sfds,vecfont_dataset}
-      2. Конвертирует 0000.ttf -> SFD через pure-Python fontTools + записывает imgs_64.npy
+      1. Создаёт data/char_set/<lang>.txt ('rus' для кириллицы, 'eng' для латиницы) и чистые каталоги
+      2. Конвертирует 0000.ttf -> SFD через pure-Python fontTools (с max_cmds = max_seq_len - 1) + imgs_64.npy
       3. Один раз запускает write_data_to_dirs.py (test), relax_rep.py (test),
-         сохраняет font_id.npy='0', копирует eng/test/0 -> eng/train/0 и запускает --split train --phase 2
-      4. Автоматически определяет ref_nshot из чекпоинта (для 600.ckpt = 4) и выбирает 4 разнообразных эталона
+         сохраняет font_id.npy='0', копирует <lang>/test/0 -> <lang>/train/0 и запускает --split train --phase 2
+      4. Автоматически определяет ref_nshot/max_seq_len из чекпоинта и выбирает эталоны
       5. Вызывает test_few_shot.py с --data_root data/vecfont_dataset и возвращает путь к svgs_single
     """
     data_utils_dir = os.path.join(repo_dir, "data_utils")
@@ -2910,10 +2985,12 @@ def run_dvf2_pipeline(
     tfs_flags = _inspect_script_flags(os.path.join(repo_dir, "options.py"))
     tfs_flags.update(_inspect_script_flags(tfs_path))
 
-    # Автосоздание data/char_set/eng.txt (отсутствует в чистом git clone репозитория)
+    lang = active_dvf2_language()
+
+    # Автосоздание data/char_set/<lang>.txt (отсутствует в чистом git clone репозитория)
     charset_dir = os.path.join(data_dir, "char_set")
     os.makedirs(charset_dir, exist_ok=True)
-    charset_path = os.path.join(charset_dir, "eng.txt")
+    charset_path = os.path.join(charset_dir, f"{lang}.txt")
     with open(charset_path, "w", encoding="utf-8") as cf:
         cf.write(ALL_LATIN)
 
@@ -2928,16 +3005,16 @@ def run_dvf2_pipeline(
         if os.path.exists(d):
             shutil.rmtree(d)
 
-    font_ttfs_test = os.path.join(font_ttfs_base, "eng", "test")
-    font_sfds_test = os.path.join(font_sfds_base, "eng", "test")
-    font_imgs_test = os.path.join(font_imgs_base, "eng", "test")
+    font_ttfs_test = os.path.join(font_ttfs_base, lang, "test")
+    font_sfds_test = os.path.join(font_sfds_base, lang, "test")
+    font_imgs_test = os.path.join(font_imgs_base, lang, "test")
     os.makedirs(font_ttfs_test, exist_ok=True)
     os.makedirs(font_sfds_test, exist_ok=True)
     os.makedirs(font_imgs_test, exist_ok=True)
     os.makedirs(data_root, exist_ok=True)
 
-    # Сначала определяем ref_nshot и max_seq_len из чекпоинта (для 600.ckpt: 4-shot, max_seq_len=51),
-    # чтобы оставить в 0000.ttf только выбранные эталоны и согласовать длину последовательности.
+    # Сначала определяем ref_nshot и max_seq_len из чекпоинта (для 600.ckpt: 4-shot, 51; для 80_2800.ckpt: 8-shot, 81),
+    # чтобы оставить в 0000.ttf только выбранные эталоны и согласовать лимит команд Безье и длину последовательности.
     ckpt_meta = detect_ckpt_meta(ckpt_path, default_nshot=4)
     ckpt_nshot = int(ckpt_meta.get("ref_nshot") or 4)
     ckpt_max_seq_len = ckpt_meta.get("max_seq_len")
@@ -2947,6 +3024,7 @@ def run_dvf2_pipeline(
         eff_max_seq_len = int(ckpt_max_seq_len)
     else:
         eff_max_seq_len = DEFAULT_MAX_SEQ_LEN
+    eff_max_cmds = max(1, eff_max_seq_len - 1)
 
     if ref_nshot_limit and ref_nshot_limit > 0 and ref_nshot_limit != ckpt_nshot:
         log(f"      [внимание] --ref-nshot={ref_nshot_limit}, но чекпоинт {os.path.basename(ckpt_path)} обучен под {ckpt_nshot}-shot — использую {ckpt_nshot}.")
@@ -2960,11 +3038,11 @@ def run_dvf2_pipeline(
     dst_sfd = os.path.join(font_sfds_test, "0000.sfd")
     dst_sfd_dir = os.path.join(font_sfds_test, "0000")
     donor_main, ref_cmd_counts = restrict_ttf_to_selected_refs(temp_ttf_path, selected_refs, dst_ttf)
-    log(f"      Эталоны ({n_shot}): {ref_chars_str} (ids={ref_ids_str}, команд={ref_cmd_counts}) | донор={donor_main}")
+    log(f"      Эталоны ({n_shot}): {ref_chars_str} (ids={ref_ids_str}, команд={ref_cmd_counts}) | язык={lang} | донор={donor_main}")
 
     per_glyph_sfd = _wdd_expects_per_glyph_sfd(wdd_path)
     conv_path = os.path.join(data_utils_dir, "convert_ttf_to_sfd.py")
-    log(f"[3/6] Конвертация TTF -> SFD (pure-Python fontTools) -> {font_sfds_test}")
+    log(f"[3/6] Конвертация TTF -> SFD (pure-Python fontTools, max_cmds={eff_max_cmds}) -> {font_sfds_test}")
     if per_glyph_sfd:
         fmt_cfg = _detect_per_glyph_format(wdd_path, conv_path)
         op_counts = write_per_glyph_sfds_from_ttfont(
@@ -2975,19 +3053,20 @@ def run_dvf2_pipeline(
             write_txt=bool(fmt_cfg["expects_txt"]),
             txt_is_json=bool(fmt_cfg["txt_is_json"]),
             sfd_has_header=bool(fmt_cfg["sfd_has_header"]),
+            max_cmds=eff_max_cmds,
         )
         max_op_ch = max(op_counts, key=lambda c: op_counts[c]) if op_counts else "?"
         max_op_n = op_counts.get(max_op_ch, 0)
         log(
             f"      Per-glyph режим: {len(op_counts)} файлов в {dst_sfd_dir} "
             f"(prefix={'0000_' if fmt_cfg['uses_font_id_prefix'] else ''}, txt={fmt_cfg['expects_txt']}, "
-            f"max_ops={max_op_n} на '{max_op_ch}')."
+            f"max_cmds={eff_max_cmds}, max_ops={max_op_n} на '{max_op_ch}')."
         )
     else:
         write_sfd_from_ttfont(dst_ttf, dst_sfd)
         os.makedirs(dst_sfd_dir, exist_ok=True)
 
-    # Всегда пишем imgs_{img_size}.npy прямо в font_sfds/eng/test/0000/ (как в рабочей Colab Cell 6)
+    # Всегда пишем imgs_{img_size}.npy прямо в font_sfds/<lang>/test/0000/ (как в рабочей Colab Cell 6)
     img_size = _detect_glyph_img_size(repo_dir)
     imgs_npy_path = os.path.join(dst_sfd_dir, f"imgs_{img_size}.npy")
     log(f"[4/6] Подготовка imgs_{img_size}.npy ({img_size}x{img_size}) и vecfont_dataset ...")
@@ -3006,7 +3085,7 @@ def run_dvf2_pipeline(
         if "--split" in wdd_flags:
             wdd_cmd += ["--split", "test"]
         if "--language" in wdd_flags:
-            wdd_cmd += ["--language", "eng"]
+            wdd_cmd += ["--language", lang]
         if "--sfd_path" in wdd_flags:
             wdd_cmd += ["--sfd_path", _flag_wants_split_subdir(wdd_flags, "--sfd_path", font_sfds_base, font_sfds_test)]
         if "--img_path" in wdd_flags:
@@ -3033,8 +3112,8 @@ def run_dvf2_pipeline(
                 f"{res.stdout}\n{res.stderr}"
             )
 
-    # 1.5) Согласуем длину последовательности sequence.npy с чекпоинтом (например, 71 -> 51 если в локальном svg_utils MAX_SEQ_LEN=70)
-    test_0_dir_pre = os.path.join(data_root, "eng", "test", "0")
+    # 1.5) Согласуем длину последовательности sequence.npy с чекпоинтом (например, 71 -> 51 или 81 под чекпоинт)
+    test_0_dir_pre = os.path.join(data_root, lang, "test", "0")
     if not os.path.isdir(test_0_dir_pre):
         alt_0_pre = os.path.join(data_root, "test", "0")
         if os.path.isdir(alt_0_pre):
@@ -3057,7 +3136,7 @@ def run_dvf2_pipeline(
         if "--split" in rr_flags:
             rr_cmd += ["--split", "test"]
         if "--language" in rr_flags:
-            rr_cmd += ["--language", "eng"]
+            rr_cmd += ["--language", lang]
         if "--output_path" in rr_flags:
             rr_cmd += ["--output_path", data_root]
         if "--data_path" in rr_flags:
@@ -3069,7 +3148,7 @@ def run_dvf2_pipeline(
         if "--max_len" in rr_flags:
             rr_cmd += ["--max_len", str(eff_max_seq_len)]
 
-        log(f"      Запуск relax_rep.py --split test (out={data_root}, max_len={eff_max_seq_len}) ...")
+        log(f"      Запуск relax_rep.py --split test (out={data_root}, lang={lang}, max_len={eff_max_seq_len}) ...")
         rr_res = _run_data_util_sync(rr_cmd[0], rr_cmd[1:], cwd=data_utils_dir)
         res = rr_res
         if (res.stdout or "").strip():
@@ -3083,7 +3162,7 @@ def run_dvf2_pipeline(
             )
 
     # 3) font_id.npy='0' + копия test/0 -> train/0 + write_data_to_dirs.py --split train --phase 2
-    test_0_dir = os.path.join(data_root, "eng", "test", "0")
+    test_0_dir = os.path.join(data_root, lang, "test", "0")
     if not os.path.isdir(test_0_dir):
         alt_0 = os.path.join(data_root, "test", "0")
         if os.path.isdir(alt_0):
@@ -3091,11 +3170,11 @@ def run_dvf2_pipeline(
             shutil.copytree(alt_0, test_0_dir, dirs_exist_ok=True)
     if not os.path.isdir(test_0_dir):
         raise RuntimeError(
-            _dump_wdd_diagnostics(wdd_path, rr_path, data_root, font_sfds_test, wdd_res, rr_res, dst_sfd, dst_sfd_dir=dst_sfd_dir)
+            _dump_wdd_diagnostics(wdd_path, rr_path, data_root, font_sfds_test, wdd_res, rr_res, dst_sfd, dst_sfd_dir=dst_sfd_dir, lang=lang)
         )
 
     np.save(os.path.join(test_0_dir, "font_id.npy"), np.array("0"))
-    train_0_dir = os.path.join(data_root, "eng", "train", "0")
+    train_0_dir = os.path.join(data_root, lang, "train", "0")
     os.makedirs(os.path.dirname(train_0_dir), exist_ok=True)
     if os.path.exists(train_0_dir):
         shutil.rmtree(train_0_dir)
@@ -3104,7 +3183,7 @@ def run_dvf2_pipeline(
     if os.path.isfile(wdd_path) and "--phase" in wdd_flags:
         phase2_cmd = ["write_data_to_dirs.py"]
         if "--language" in wdd_flags:
-            phase2_cmd += ["--language", "eng"]
+            phase2_cmd += ["--language", lang]
         if "--sfd_path" in wdd_flags:
             phase2_cmd += ["--sfd_path", font_sfds_base]
         if "--output_path" in wdd_flags:
@@ -3149,7 +3228,7 @@ def run_dvf2_pipeline(
     )
     log(
         f"[5/6] Запуск DeepVecFont-v2 ({ckpt_filename}) | data_root={tfs_data_root}"
-        f" | char_num={len(ALL_LATIN)} | max_seq_len={eff_max_seq_len}"
+        f" | language={lang} | char_num={len(ALL_LATIN)} | max_seq_len={eff_max_seq_len}"
         f" | Эталоны ({n_shot}): {ref_chars_str} (ids={ref_ids_str}) | Сэмплов: {n_samples}{trg_desc} ..."
     )
     cmd = [
@@ -3159,7 +3238,7 @@ def run_dvf2_pipeline(
         "--name_exp", DEFAULT_EXP_NAME,
         "--model_name", DEFAULT_MODEL_NAME,
         "--data_root", tfs_data_root,
-        "--language", "eng",
+        "--language", lang,
         "--batch_size", "1",
         "--n_samples", str(n_samples),
         "--ref_nshot", str(n_shot),
@@ -4478,9 +4557,10 @@ def save_refine_sheet(
 
     status_txt = "оригинальная буква" if is_original else "генерируемая буква"
     draw.text((pad, 12), f"Перерисовка символа «{ch}» ({status_txt})", fill=(28, 25, 23), font=f_title)
+    refs_example = ",".join(CYRILLIC_BASE_REFS_8) if ACTIVE_SCRIPT == "cyrillic" else "O,C,R,D"
     draw.text(
         (pad, 36),
-        f"Введите в консоли: {ch}10 или {ch}:7 (0 = оставить текущий, + = ещё четвёрки, refs=O,C,R,D, s = пропустить)",
+        f"Введите в консоли: {ch}10 или {ch}:7 (0 = оставить текущий, + = ещё наборы, refs={refs_example}, s = пропустить)",
         fill=(87, 83, 78),
         font=f_hint,
     )
@@ -4639,7 +4719,7 @@ def run_interactive_refinement(
                 seen_qkeys.add(qk)
                 quads.append(q)
     if not quads:
-        log("[интерактив] Не удалось подобрать ни одной четвёрки эталонов.")
+        log(f"[интерактив] Не удалось подобрать ни одного набора по {n_shot} эталонов.")
         return svg_overrides
 
     def _parse_letter_queue(raw_txt: str) -> List[str]:
@@ -4702,7 +4782,7 @@ def run_interactive_refinement(
 
     log("\n=== Интерактивный режим перерисовки отдельных букв ===")
     log("Можно выбирать как сгенерированные, так и уже существующие ОРИГИНАЛЬНЫЕ буквы шрифта.")
-    log(f"Активный алфавит: {ACTIVE_SCRIPT} ({len(ALL_LATIN)} букв) | Четвёрок по умолчанию: {len(quads)} | Сэмплов на четвёрку: {quad_samples}")
+    log(f"Активный алфавит: {ACTIVE_SCRIPT} ({len(ALL_LATIN)} букв) | Наборов по {n_shot} эталонов: {len(quads)} | Сэмплов на набор: {quad_samples}")
 
     pending_queue = _parse_letter_queue(initial_letters_raw)
     first_round = True
@@ -4775,7 +4855,8 @@ def run_interactive_refinement(
                         f"поэтому линия замыкания режет контур по диагонали. Красная рамка и (!) отмечают такие варианты."
                     )
                     if n_clean <= max(1, n_total // 6):
-                        log(f"     [совет] Нажмите «+» для новых четвёрок, или введите более простые строчные эталоны, например: refs=l,o,p,v (либо перезапустите с --quad-samples 8)")
+                        _tip_refs = ",".join(CYRILLIC_BASE_REFS_8) if ACTIVE_SCRIPT == "cyrillic" else "l,o,p,v"
+                        log(f"     [совет] Нажмите «+» для новых наборов эталонов, или введите свои: refs={_tip_refs} (либо перезапустите с --quad-samples 8)")
                 if avg_cmds < 8.0 and svg_variant == "refined" and id_to_svg:
                     log(f"     [совет] Пути очень короткие — попробуйте без перегенерации: --repack-only --refine {ch} --svg-variant both")
                 for b_i, blk in enumerate(quad_blocks):
@@ -4784,8 +4865,9 @@ def run_interactive_refinement(
                     end_id = start_id + _cnt - 1
                     log(f"     {ch} ({', '.join(blk['refs'])}) -> {ch}{start_id}..{ch}{end_id}")
 
+                _refs_hint = ",".join(CYRILLIC_BASE_REFS_8) if ACTIVE_SCRIPT == "cyrillic" else "O,C,R,D"
                 try:
-                    ans = input(f"  Выбор для «{ch}» ({ch}10 / {ch}:7 / 0 = оставить / + = ещё четвёрки / refs=O,C,R,D / s = пропустить): ")
+                    ans = input(f"  Выбор для «{ch}» ({ch}10 / {ch}:7 / 0 = оставить / + = ещё наборы / refs={_refs_hint} / s = пропустить): ")
                 except (EOFError, KeyboardInterrupt):
                     print()
                     return svg_overrides
@@ -4808,13 +4890,13 @@ def run_interactive_refinement(
                     excl = {"".join(q) for q in active_quads}
                     more_qs = generate_diverse_ref_quads(valid_chars, n_shot=n_shot, count=2, exclude_keys=excl, complexity_map=complexity_map)
                     if not more_qs:
-                        log("     [!] Других уникальных четвёрок эталонов больше нет.")
+                        log(f"     [!] Других уникальных наборов по {n_shot} эталонов больше нет.")
                     else:
                         active_quads.extend(more_qs)
                         for mq in more_qs:
                             if _quad_cache_key(mq) not in {_quad_cache_key(x) for x in quads}:
                                 quads.append(mq)
-                        log(f"     [+] Добавлено четвёрок: {'; '.join(', '.join(q) for q in more_qs)}")
+                        log(f"     [+] Добавлено наборов эталонов: {'; '.join(', '.join(q) for q in more_qs)}")
                     continue
                 if action == "refs":
                     cand_toks = list(payload)  # type: ignore[arg-type]
@@ -4827,9 +4909,9 @@ def run_interactive_refinement(
                         active_quads.append(custom_q)
                         if _quad_cache_key(custom_q) not in {_quad_cache_key(x) for x in quads}:
                             quads.append(custom_q)
-                        log(f"     [+] Добавлена пользовательская четвёрка: ({', '.join(custom_q)})")
+                        log(f"     [+] Добавлен пользовательский набор эталонов: ({', '.join(custom_q)})")
                     else:
-                        log(f"     [i] Четвёрка ({', '.join(custom_q)}) уже показана выше.")
+                        log(f"     [i] Набор ({', '.join(custom_q)}) уже показан выше.")
                     continue
                 if action == "pick":
                     chosen_num = int(payload)  # type: ignore[arg-type]
@@ -4865,13 +4947,705 @@ def parse_pick_arg(raw: str) -> Dict[str, int]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Умный флаг -o (шрифт / превью .png / папка проекта svg+png+base_font.ttf)
+# ---------------------------------------------------------------------------
+
+def _sha256_file(path: str) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def resolve_output_mode(raw_output: str) -> Tuple[str, str]:
+    """
+    Определяет режим вывода по значению -o/--output:
+      • .ttf / .otf -> ('font', abs_path)
+      • .png        -> ('preview', abs_path)  — сохраняет font_specimen.png без сборки постоянного шрифта
+      • папка (существующая, со слэшем на конце или без расширения) -> ('folder', abs_path)
+      • прочие расширения -> SystemExit с понятной ошибкой
+    """
+    raw = (raw_output or "").strip()
+    if not raw:
+        raise SystemExit("[ошибка] Не указан путь в -o / --output.")
+    has_trailing_sep = raw.endswith(("/", "\\"))
+    abs_p = os.path.abspath(raw)
+    if has_trailing_sep or os.path.isdir(abs_p):
+        return ("folder", abs_p)
+    ext = os.path.splitext(abs_p)[1].lower()
+    if ext in {".ttf", ".otf"}:
+        return ("font", abs_p)
+    if ext == ".png":
+        return ("preview", abs_p)
+    if ext == "":
+        return ("folder", abs_p)
+    raise SystemExit(
+        f"[ошибка] Неподдерживаемый формат в --output: '{ext}' ({raw}). "
+        "Используйте .ttf, .otf, .png (для font_specimen.png) или путь к папке (без расширения)."
+    )
+
+
+def is_project_folder(path: str) -> bool:
+    """Возвращает True, если папка является проектом глифов (manifest.json или подпапки svg/ / png/)."""
+    if not os.path.isdir(path):
+        return False
+    if os.path.isfile(os.path.join(path, "manifest.json")):
+        return True
+    for sub, exts in (("svg", {".svg"}), ("png", IMAGE_EXTS)):
+        sub_dir = os.path.join(path, sub)
+        if os.path.isdir(sub_dir):
+            try:
+                if any(os.path.splitext(fn)[1].lower() in exts for fn in os.listdir(sub_dir)):
+                    return True
+            except OSError:
+                pass
+    return False
+
+
+def _find_base_font_in_project(project_dir: str, manifest: Optional[Dict[str, object]] = None) -> Optional[str]:
+    """Ищет base_font.ttf / base_font.otf внутри папки проекта."""
+    if manifest:
+        bf_name = str(manifest.get("base_font") or "").strip()
+        if bf_name:
+            cand = os.path.join(project_dir, bf_name)
+            if os.path.isfile(cand):
+                return cand
+    for fn in ("base_font.ttf", "base_font.otf"):
+        cand = os.path.join(project_dir, fn)
+        if os.path.isfile(cand):
+            return cand
+    return None
+
+
+def _export_font_glyph_to_svg(gset, gname: str, out_svg_path: str) -> bool:
+    """Экспортирует глиф из fontTools glyphSet в чистый SVG (ось Y вниз, пригоден для Inkscape)."""
+    from fontTools.pens.boundsPen import BoundsPen
+    from fontTools.pens.recordingPen import DecomposingRecordingPen
+
+    if gname not in gset:
+        return False
+    bp = BoundsPen(gset)
+    gset[gname].draw(bp)
+    if bp.bounds is None:
+        return False
+    x0, y0, x1, y1 = bp.bounds
+    bw = max(x1 - x0, 1.0)
+    bh = max(y1 - y0, 1.0)
+    pad = max(bw, bh) * 0.08
+    vb_w = bw + pad * 2.0
+    vb_h = bh + pad * 2.0
+
+    def _pt(p: Tuple[float, float]) -> str:
+        sx = (p[0] - x0) + pad
+        sy = (y1 - p[1]) + pad
+        return f"{sx:.2f} {sy:.2f}"
+
+    # Переводим квадратичные кривые TrueType в кубические C для универсальности SVG
+    from fontTools.pens.qu2cuPen import Qu2CuPen
+
+    rec = DecomposingRecordingPen(gset)
+    gset[gname].draw(rec)
+
+    class _SVGCubicPen:
+        def __init__(self) -> None:
+            self.cmds: List[str] = []
+
+        def moveTo(self, p0):
+            self.cmds.append(f"M {_pt(p0)}")
+
+        def lineTo(self, p1):
+            self.cmds.append(f"L {_pt(p1)}")
+
+        def curveTo(self, *points):
+            if len(points) == 3:
+                self.cmds.append(f"C {_pt(points[0])} {_pt(points[1])} {_pt(points[2])}")
+            elif len(points) > 3:
+                # На случай цепочки точек (если вызовет pen напрямую)
+                prev = points[0]
+                for pt in points[1:]:
+                    self.cmds.append(f"L {_pt(pt)}")
+                    prev = pt
+                _ = prev
+
+        def qCurveTo(self, *points):
+            pass
+
+        def closePath(self):
+            self.cmds.append("Z")
+
+        def endPath(self):
+            self.cmds.append("Z")
+
+        def addComponent(self, baseGlyphName, transformation):
+            pass
+
+    svg_pen = _SVGCubicPen()
+    qu2cu = Qu2CuPen(svg_pen, max_err=1.0, all_cubic=True)
+    rec.replay(qu2cu)
+    if not svg_pen.cmds:
+        return False
+
+    d_str = " ".join(svg_pen.cmds)
+    svg_txt = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {vb_w:.2f} {vb_h:.2f}" '
+        f'width="{vb_w:.2f}" height="{vb_h:.2f}">\n'
+        f'  <path d="{d_str}" fill="black" />\n'
+        f'</svg>\n'
+    )
+    os.makedirs(os.path.dirname(out_svg_path) or ".", exist_ok=True)
+    with open(out_svg_path, "w", encoding="utf-8") as f:
+        f.write(svg_txt)
+    return True
+
+
+def _render_char_png_from_svg(svg_path: str, out_png_path: str, fill_rule: str = "nonzero", size: int = CANVAS_SIZE) -> bool:
+    """Рендерит SVG-глиф в чистый квадратный grayscale PNG (255=фон, 0=штрих)."""
+    gray = render_svg_to_gray(svg_path, size=size, fill_rule=fill_rule, auto_fit=True)
+    if gray is None:
+        return False
+    os.makedirs(os.path.dirname(out_png_path) or ".", exist_ok=True)
+    Image.fromarray(gray, mode="L").save(out_png_path)
+    return True
+
+
+def _match_char_from_stem(stem: str) -> Optional[str]:
+    """Восстанавливает символ активного алфавита по имени файла (id00_U, U_A, L_a, uni0410, A)."""
+    s = stem.strip()
+    if not s:
+        return None
+    m = re.match(r"^id(\d+)_[UL]$", s, re.IGNORECASE)
+    if m:
+        cid = int(m.group(1))
+        return ID_TO_CHAR.get(cid)
+    m_uni = re.match(r"^(?:uni|u\+)([0-9A-Fa-f]{4,6})$", s, re.IGNORECASE)
+    if m_uni:
+        ch = chr(int(m_uni.group(1), 16))
+        return ch if ch in CHAR_TO_ID else None
+    if len(s) == 3 and s[:2] in ("U_", "L_") and s[2] in CHAR_TO_ID:
+        return s[2]
+    if len(s) == 1 and s in CHAR_TO_ID:
+        return s
+    return None
+
+
+def load_project_folder(project_dir: str) -> Dict[str, object]:
+    """
+    Читает папку проекта глифов (manifest.json + svg/ + png/ + опционально base_font.ttf/.otf).
+    Приоритет источников: svg/ -> png/ (fallback).
+    Возвращает словарь:
+      • manifest, script_mode, char_num, charset, base_font_path
+      • glyph_svgs: {ch: svg_path}
+      • glyph_pngs: {ch: png_path}
+      • untouched_originals: set[str] (оригинальные глифы из base_font.ttf, чей SVG не редактировался)
+    """
+    manifest_path = os.path.join(project_dir, "manifest.json")
+    manifest: Dict[str, object] = {}
+    if os.path.isfile(manifest_path):
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                manifest = json.load(f)
+        except Exception as e:
+            log(f"[предупреждение] Не удалось прочитать {manifest_path}: {e}")
+            manifest = {}
+
+    base_font_path = _find_base_font_in_project(project_dir, manifest)
+
+    return {
+        "project_dir": project_dir,
+        "manifest": manifest,
+        "base_font_path": base_font_path,
+        "script_mode": str(manifest.get("script_mode") or "").strip().lower(),
+        "char_num": manifest.get("char_num"),
+        "charset": str(manifest.get("charset") or ""),
+        "fill_rule": str(manifest.get("fill_rule") or "nonzero"),
+    }
+
+
+def resolve_project_glyphs(project_info: Dict[str, object]) -> Dict[str, object]:
+    """
+    После configure_active_charset() сканирует svg/ и png/ проекта,
+    связывая файлы с символами активного алфавита и проверяя sha256 нетронутых оригиналов.
+    """
+    project_dir = str(project_info["project_dir"])
+    manifest = project_info.get("manifest") or {}
+    m_glyphs = manifest.get("glyphs", {}) if isinstance(manifest, dict) else {}
+    if not isinstance(m_glyphs, dict):
+        m_glyphs = {}
+    base_font_path = project_info.get("base_font_path")
+
+    glyph_svgs: Dict[str, str] = {}
+    glyph_pngs: Dict[str, str] = {}
+    untouched_originals = set()
+
+    # 1) Сначала читаем записи из manifest.json (точный маппинг даже при переименовании в рамках схемы)
+    for ch, meta in m_glyphs.items():
+        if ch not in CHAR_TO_ID or not isinstance(meta, dict):
+            continue
+        svg_rel = str(meta.get("svg") or "").strip()
+        png_rel = str(meta.get("png") or "").strip()
+        svg_p = os.path.join(project_dir, svg_rel) if svg_rel else ""
+        png_p = os.path.join(project_dir, png_rel) if png_rel else ""
+        if svg_p and os.path.isfile(svg_p):
+            glyph_svgs[ch] = svg_p
+            if (
+                base_font_path
+                and str(meta.get("source") or "") == "original"
+                and meta.get("svg_sha256")
+            ):
+                try:
+                    if _sha256_file(svg_p) == str(meta["svg_sha256"]):
+                        untouched_originals.add(ch)
+                except OSError:
+                    pass
+        if png_p and os.path.isfile(png_p):
+            glyph_pngs[ch] = png_p
+
+    # 2) Дополняем файлами из svg/ и png/, если пользователь добавил/заменил файлы вручную
+    svg_dir = os.path.join(project_dir, "svg")
+    if os.path.isdir(svg_dir):
+        for fn in sorted(os.listdir(svg_dir)):
+            if os.path.splitext(fn)[1].lower() != ".svg":
+                continue
+            ch = _match_char_from_stem(os.path.splitext(fn)[0])
+            if ch and ch not in glyph_svgs:
+                glyph_svgs[ch] = os.path.join(svg_dir, fn)
+
+    png_dir = os.path.join(project_dir, "png")
+    if os.path.isdir(png_dir):
+        for fn in sorted(os.listdir(png_dir)):
+            if os.path.splitext(fn)[1].lower() not in IMAGE_EXTS:
+                continue
+            ch = _match_char_from_stem(os.path.splitext(fn)[0])
+            if ch and ch not in glyph_pngs:
+                glyph_pngs[ch] = os.path.join(png_dir, fn)
+
+    # Приоритет: SVG важнее PNG; если SVG отсутствует — PNG может использоваться как fallback
+    png_only_chars = {ch: p for ch, p in glyph_pngs.items() if ch not in glyph_svgs}
+    return {
+        "glyph_svgs": glyph_svgs,
+        "glyph_pngs": glyph_pngs,
+        "png_only_chars": png_only_chars,
+        "untouched_originals": untouched_originals,
+    }
+
+
+def export_project_folder(
+    out_dir: str,
+    family_name: str,
+    source_type: str,
+    source_font_path: Optional[str],
+    base_font_path: Optional[str],
+    real_letters_png: Dict[str, str],
+    grouped_svgs: Dict[str, List[Tuple[int, str]]],
+    selected_samples: Dict[str, int],
+    svg_overrides: Optional[Dict[str, str]] = None,
+    existing_glyph_svgs: Optional[Dict[str, str]] = None,
+    preview_path: str = "",
+    specimen_path: str = "",
+    fill_rule: str = "nonzero",
+    potrace_bin: str = "",
+    blur_radius: float = 0.0,
+) -> Dict[str, object]:
+    """
+    Экспортирует комплект глифов в папку проекта:
+      <out_dir>/
+        manifest.json
+        base_font.ttf (или .otf — обязательная копия исходного шрифта при работе со шрифтом)
+        svg/idXX_{U|L}.svg
+        png/idXX_{U|L}.png
+        candidates_preview.png (если есть)
+        font_specimen.png      (если есть)
+    """
+    from fontTools.ttLib import TTFont
+
+    svg_dir = os.path.join(out_dir, "svg")
+    png_dir = os.path.join(out_dir, "png")
+    os.makedirs(svg_dir, exist_ok=True)
+    os.makedirs(png_dir, exist_ok=True)
+
+    # Обязательно сохраняем base_font.ttf / base_font.otf при экспорте из шрифта
+    saved_base_name = ""
+    eff_base = base_font_path or (source_font_path if source_type == "font" else None)
+    if eff_base and os.path.isfile(eff_base):
+        bf_ext = os.path.splitext(eff_base)[1].lower()
+        if bf_ext not in {".ttf", ".otf"}:
+            bf_ext = ".ttf"
+        saved_base_name = f"base_font{bf_ext}"
+        dst_bf = os.path.join(out_dir, saved_base_name)
+        if os.path.abspath(eff_base) != os.path.abspath(dst_bf):
+            shutil.copy2(eff_base, dst_bf)
+
+    # Открываем base_font для экспорта оригинальных глифов в SVG (если он есть)
+    tt_base = None
+    base_cmap: Dict[int, str] = {}
+    base_gset = None
+    if eff_base and os.path.isfile(eff_base):
+        try:
+            tt_base = TTFont(eff_base)
+            base_cmap = tt_base.getBestCmap() or {}
+            base_gset = tt_base.getGlyphSet()
+        except Exception as e:
+            log(f"[предупреждение] Не удалось открыть {eff_base} для экспорта оригинальных SVG: {e}")
+            tt_base = None
+
+    ov_map = {ch: p for ch, p in (svg_overrides or {}).items() if ch in CHAR_TO_ID and p and os.path.isfile(p)}
+    ex_svgs = existing_glyph_svgs or {}
+
+    glyphs_manifest: Dict[str, Dict[str, object]] = {}
+    n_orig = 0
+    n_gen = 0
+
+    for ch in ALL_LATIN:
+        cp = ord(ch)
+        tag = _safe_char_file_tag(ch)
+        svg_rel = f"svg/{tag}.svg"
+        png_rel = f"png/{tag}.png"
+        dst_svg = os.path.join(out_dir, svg_rel)
+        dst_png = os.path.join(out_dir, png_rel)
+
+        src_kind = ""
+        has_svg = False
+        has_png = False
+
+        if ch in ov_map:
+            if os.path.abspath(ov_map[ch]) != os.path.abspath(dst_svg):
+                shutil.copy2(ov_map[ch], dst_svg)
+            has_svg = True
+            src_kind = "generated"
+        elif ch in ex_svgs and os.path.isfile(ex_svgs[ch]):
+            if os.path.abspath(ex_svgs[ch]) != os.path.abspath(dst_svg):
+                shutil.copy2(ex_svgs[ch], dst_svg)
+            has_svg = True
+            src_kind = "project_svg"
+        elif ch in selected_samples and ch in grouped_svgs:
+            chosen_idx = selected_samples[ch]
+            cand_svg = dict(grouped_svgs[ch]).get(chosen_idx)
+            if cand_svg and os.path.isfile(cand_svg):
+                if os.path.abspath(cand_svg) != os.path.abspath(dst_svg):
+                    shutil.copy2(cand_svg, dst_svg)
+                has_svg = True
+                src_kind = "generated"
+        elif ch in real_letters_png and os.path.isfile(real_letters_png[ch]):
+            if tt_base is not None and base_gset is not None and cp in base_cmap:
+                has_svg = _export_font_glyph_to_svg(base_gset, base_cmap[cp], dst_svg)
+            elif potrace_bin:
+                # Векторизуем оригинальную картинку в SVG через potrace при отсутствии исходного TTF
+                try:
+                    cs, vb = vectorize_png_to_contours(real_letters_png[ch], potrace_bin, turdsize=10, blur_radius=blur_radius)
+                    if cs:
+                        vb_w, vb_h = float(vb[0]), float(vb[1])
+                        d_parts = []
+                        for c in cs:
+                            for op in c:
+                                k = op[0]
+                                if k == "M":
+                                    d_parts.append(f"M {op[1][0]:.2f} {op[1][1]:.2f}")
+                                elif k == "L":
+                                    d_parts.append(f"L {op[1][0]:.2f} {op[1][1]:.2f}")
+                                elif k == "C":
+                                    d_parts.append(f"C {op[1][0]:.2f} {op[1][1]:.2f} {op[2][0]:.2f} {op[2][1]:.2f} {op[3][0]:.2f} {op[3][1]:.2f}")
+                                elif k == "Z":
+                                    d_parts.append("Z")
+                        if d_parts:
+                            with open(dst_svg, "w", encoding="utf-8") as f:
+                                f.write(
+                                    f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {vb_w:.2f} {vb_h:.2f}" '
+                                    f'width="{vb_w:.2f}" height="{vb_h:.2f}">\n  <path d="{" ".join(d_parts)}" fill="black" />\n</svg>\n'
+                                )
+                            has_svg = True
+                except Exception:
+                    pass
+            src_kind = "original"
+
+        # Готовим PNG для каждого глифа (для оригиналов копируем реальный PNG, иначе рендерим SVG)
+        if src_kind == "original" and ch in real_letters_png and os.path.isfile(real_letters_png[ch]):
+            if os.path.abspath(real_letters_png[ch]) != os.path.abspath(dst_png):
+                shutil.copy2(real_letters_png[ch], dst_png)
+            has_png = True
+        elif has_svg:
+            has_png = _render_char_png_from_svg(dst_svg, dst_png, fill_rule=fill_rule, size=CANVAS_SIZE)
+
+        if not has_svg and not has_png:
+            continue
+
+        if src_kind == "original":
+            n_orig += 1
+        else:
+            n_gen += 1
+
+        entry: Dict[str, object] = {
+            "file_tag": tag,
+            "char_id": CHAR_TO_ID[ch],
+            "unicode": cp,
+            "source": src_kind or "generated",
+            "svg": svg_rel if has_svg else "",
+            "png": png_rel if has_png else "",
+        }
+        if has_svg:
+            entry["svg_sha256"] = _sha256_file(dst_svg)
+        if has_png:
+            entry["png_sha256"] = _sha256_file(dst_png)
+        glyphs_manifest[ch] = entry
+
+    if tt_base is not None:
+        tt_base.close()
+
+    if preview_path and os.path.isfile(preview_path):
+        dst_prev = os.path.join(out_dir, "candidates_preview.png")
+        if os.path.abspath(preview_path) != os.path.abspath(dst_prev):
+            shutil.copy2(preview_path, dst_prev)
+
+    if specimen_path and os.path.isfile(specimen_path):
+        dst_spec = os.path.join(out_dir, "font_specimen.png")
+        if os.path.abspath(specimen_path) != os.path.abspath(dst_spec):
+            shutil.copy2(specimen_path, dst_spec)
+
+    manifest_data: Dict[str, object] = {
+        "format": "dvf2_font_project_v1",
+        "family_name": family_name,
+        "script_mode": ACTIVE_SCRIPT,
+        "char_num": len(ALL_LATIN),
+        "charset": ALL_LATIN,
+        "base_font": saved_base_name,
+        "fill_rule": fill_rule,
+        "glyphs": glyphs_manifest,
+    }
+    manifest_out = os.path.join(out_dir, "manifest.json")
+    with open(manifest_out, "w", encoding="utf-8") as f:
+        json.dump(manifest_data, f, ensure_ascii=False, indent=2)
+
+    return {
+        "manifest_path": manifest_out,
+        "base_font": saved_base_name,
+        "exported_original": n_orig,
+        "exported_generated": n_gen,
+        "total": n_orig + n_gen,
+    }
+
+
+def patch_base_font_in_place(
+    base_font_path: str,
+    output_path: str,
+    replacement_svgs: Dict[str, str],
+    replacement_pngs: Optional[Dict[str, str]] = None,
+    potrace_bin: str = "",
+    blur_radius: float = 0.0,
+    homoglyphs_mode: str = "none",
+    homoglyphs_overwrite: bool = False,
+) -> Tuple[int, int, int]:
+    """
+    Заменяет/добавляет только указанные глифы непосредственно в base_font.ttf,
+    бережно сохраняя ВСЕ остальные глифы (цифры, пунктуацию, символы), кернинг (kern/GPOS),
+    GSUB/GDEF, точные метрики (ascent/descent/lineGap/unitsPerEm) и advanceWidth/lsb нетронутых букв.
+    Возвращает (kept_alpha, replaced_or_added_alpha, preserved_other).
+    """
+    import copy
+    from fontTools.pens.boundsPen import BoundsPen
+    from fontTools.pens.cu2quPen import Cu2QuPen
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    from fontTools.ttLib import TTFont
+
+    tt = TTFont(base_font_path)
+    if "glyf" not in tt:
+        tt.close()
+        raise ValueError("In-place замена поддерживается только для TrueType (.ttf) с таблицей glyf.")
+
+    upm = int(tt["head"].unitsPerEm)
+    hhea = tt["hhea"]
+    ascent = int(hhea.ascent)
+    descent = int(hhea.descent)
+    cmap_sub = tt.getBestCmap() or {}
+    gset = tt.getGlyphSet()
+    glyf_tbl = tt["glyf"]
+    hmtx = tt["hmtx"]
+    glyph_order = list(tt.getGlyphOrder())
+    glyph_order_set = set(glyph_order)
+
+    # Измеряем реальные высоты/базовую линию самого base_font.ttf (без пересчёта UPM!)
+    cap_samples, x_samples, base_samples = [], [], []
+    for ch in LATIN_UPPER:
+        cp = ord(ch)
+        if cp in cmap_sub and cmap_sub[cp] in gset:
+            bp = BoundsPen(gset)
+            gset[cmap_sub[cp]].draw(bp)
+            if bp.bounds:
+                cap_samples.append(bp.bounds[3] - bp.bounds[1])
+                base_samples.append(bp.bounds[1])
+    x_pool = [c for c in LATIN_LOWER if c not in ACTIVE_ASCENDERS and c not in ACTIVE_DESCENDERS and c not in ACTIVE_TALL_LOWER] or list(LATIN_LOWER)
+    for ch in x_pool:
+        cp = ord(ch)
+        if cp in cmap_sub and cmap_sub[cp] in gset:
+            bp = BoundsPen(gset)
+            gset[cmap_sub[cp]].draw(bp)
+            if bp.bounds:
+                x_samples.append(bp.bounds[3] - bp.bounds[1])
+
+    cap_h = float(np.median(cap_samples)) if cap_samples else float(upm) * 0.70
+    x_h = float(np.median(x_samples)) if x_samples else cap_h * 0.72
+    cap_base_y = float(np.median(base_samples)) if base_samples else 0.0
+    lsb_default = float(upm) * 0.052
+
+    alpha_cps = {ord(c) for c in ALL_LATIN}
+    orig_alpha_cps = {cp for cp in cmap_sub if cp in alpha_cps}
+    preserved_other = sum(1 for cp in cmap_sub if cp not in alpha_cps and cp != 32)
+
+    png_map = replacement_pngs or {}
+    replaced_cps = set()
+    replaced_count = 0
+
+    def _target_box(ch: str) -> Tuple[float, float]:
+        if ch.isupper():
+            return cap_h, cap_base_y
+        if ch in ACTIVE_DESCENDERS:
+            return (cap_h * 0.92 if ch == "j" else (x_h + cap_h * 0.24)), (cap_base_y - cap_h * 0.24)
+        if ch in ACTIVE_ASCENDERS:
+            return cap_h * 0.98, cap_base_y
+        if ch in ACTIVE_TALL_LOWER:
+            return cap_h * 0.90, cap_base_y
+        return x_h, cap_base_y
+
+    def _insert_glyph(ch: str, contours: List[List[Tuple]], adv: int) -> None:
+        nonlocal replaced_count
+        cp = ord(ch)
+        tt_pen = TTGlyphPen(None)
+        q_pen = Cu2QuPen(tt_pen, max_err=1.0, reverse_direction=False)
+        draw_contours_to_pen(contours, q_pen)
+        new_glyph = tt_pen.glyph()
+
+        if cp in cmap_sub and cmap_sub[cp] in glyf_tbl:
+            # Перезаписываем на месте — сохраняем имя глифа, чтобы НЕ сломать kern/GPOS/GSUB!
+            gname = cmap_sub[cp]
+        else:
+            cand = ch if (ch.isascii() and ch.isalnum()) else f"uni{cp:04X}"
+            gname = cand if cand not in glyph_order_set else f"uni{cp:04X}"
+            if gname in glyph_order_set:
+                n_s = 1
+                while f"{gname}_{n_s}" in glyph_order_set:
+                    n_s += 1
+                gname = f"{gname}_{n_s}"
+            glyph_order.append(gname)
+            glyph_order_set.add(gname)
+            # Добавляем codepoint во все подходящие Unicode-подтаблицы cmap
+            for tbl in tt["cmap"].tables:
+                if tbl.isUnicode():
+                    if tbl.format == 4 and cp > 0xFFFF:
+                        continue
+                    tbl.cmap[cp] = gname
+            cmap_sub[cp] = gname
+
+        glyf_tbl[gname] = new_glyph
+        if getattr(new_glyph, "numberOfContours", 0) > 0:
+            new_glyph.recalcBounds(glyf_tbl)
+            lsb_val = int(max(-32768, min(32767, int(new_glyph.xMin))))
+        else:
+            lsb_val = int(round(lsb_default))
+        hmtx.metrics[gname] = (int(max(120, min(65535, adv))), lsb_val)
+        replaced_cps.add(cp)
+        replaced_count += 1
+
+    for ch in ALL_LATIN:
+        if ch in replacement_svgs and os.path.isfile(replacement_svgs[ch]):
+            t_h, b_y = _target_box(ch)
+            contours, adv = _svg_to_font_contours(replacement_svgs[ch], b_y, t_h, lsb_default, outer_ccw=False)
+            if contours:
+                _insert_glyph(ch, contours, adv)
+        elif ch in png_map and os.path.isfile(png_map[ch]) and potrace_bin:
+            cs, vb = vectorize_png_to_contours(png_map[ch], potrace_bin, turdsize=10, blur_radius=blur_radius)
+            bb = contours_bbox(cs)
+            if bb is None:
+                continue
+            x0, y0, x1, y1 = bb
+            bw, bh = max(x1 - x0, 1e-3), max(y1 - y0, 1e-3)
+            t_h, b_y = _target_box(ch)
+            sc = t_h / bh
+            transformed = []
+            for c in cs:
+                nc = []
+                for op in c:
+                    k = op[0]
+                    if k in ("M", "L"):
+                        nc.append((k, ((op[1][0] - x0) * sc + lsb_default, (y1 - op[1][1]) * sc + b_y)))
+                    elif k == "C":
+                        nc.append(("C", *[((p[0] - x0) * sc + lsb_default, (y1 - p[1]) * sc + b_y) for p in op[1:]]))
+                    elif k == "Z":
+                        nc.append(("Z",))
+                transformed.append(nc)
+            transformed = normalize_winding(transformed, outer_ccw=False)
+            adv = int(round(max(180.0, bw * sc + lsb_default * 2.0)))
+            _insert_glyph(ch, transformed, adv)
+
+    # Опциональное копирование латинских омоглифов в кириллические ячейки
+    hg_pairs = get_homoglyph_pairs(homoglyphs_mode)
+    hg_applied: List[Tuple[str, str]] = []
+    if hg_pairs:
+        for src_ch, dst_ch in hg_pairs:
+            src_cp, dst_cp = ord(src_ch), ord(dst_ch)
+            if src_cp not in cmap_sub or cmap_sub[src_cp] not in glyf_tbl:
+                continue
+            if dst_cp in cmap_sub and not homoglyphs_overwrite:
+                continue
+            src_gn = cmap_sub[src_cp]
+            if dst_cp in cmap_sub and cmap_sub[dst_cp] in glyf_tbl:
+                dst_gn = cmap_sub[dst_cp]
+            else:
+                base_gn = f"uni{dst_cp:04X}"
+                dst_gn = base_gn
+                n_s = 1
+                while dst_gn in glyph_order_set:
+                    dst_gn = f"{base_gn}_{n_s}"
+                    n_s += 1
+                glyph_order.append(dst_gn)
+                glyph_order_set.add(dst_gn)
+                for tbl in tt["cmap"].tables:
+                    if tbl.isUnicode():
+                        if tbl.format == 4 and dst_cp > 0xFFFF:
+                            continue
+                        tbl.cmap[dst_cp] = dst_gn
+                cmap_sub[dst_cp] = dst_gn
+            glyf_tbl[dst_gn] = copy.deepcopy(glyf_tbl[src_gn])
+            hmtx.metrics[dst_gn] = tuple(hmtx.metrics[src_gn])
+            hg_applied.append((src_ch, dst_ch))
+        if hg_applied:
+            log(f"      Омоглифы латиница->кириллица ({homoglyphs_mode}): {len(hg_applied)} ({', '.join(f'{d}←{s}' for s, d in hg_applied)})")
+
+    tt.setGlyphOrder(glyph_order)
+
+    # Обновляем numGlyphs и границы OS/2 только если новые глифы вышли за исходный диапазон
+    global_ymin = float(descent)
+    global_ymax = float(ascent)
+    for gn in glyph_order:
+        g_obj = glyf_tbl[gn]
+        if getattr(g_obj, "numberOfContours", 0) > 0:
+            if not hasattr(g_obj, "yMin"):
+                g_obj.recalcBounds(glyf_tbl)
+            if g_obj.yMin < global_ymin:
+                global_ymin = float(g_obj.yMin)
+            if g_obj.yMax > global_ymax:
+                global_ymax = float(g_obj.yMax)
+    if "OS/2" in tt:
+        os2 = tt["OS/2"]
+        os2.usWinAscent = int(max(int(getattr(os2, "usWinAscent", ascent)), math.ceil(global_ymax), 1))
+        os2.usWinDescent = int(max(int(getattr(os2, "usWinDescent", abs(descent))), math.ceil(max(0.0, -global_ymin)), 1))
+
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)) or ".", exist_ok=True)
+    tt.save(output_path)
+    tt.close()
+
+    kept_alpha = len(orig_alpha_cps - replaced_cps)
+    return kept_alpha, replaced_count, preserved_other
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="Локальная CLI-версия восстановления шрифтов (латиница / будущие кириллические чекпоинты) на базе DeepVecFont-v2 + fontTools."
     )
-    p.add_argument("-i", "--input", required=True, help="Путь к шрифту (.ttf/.otf), папке с изображениями или одному изображению.")
-    p.add_argument("-o", "--output", required=True, help="Путь к выходному файлу шрифта (.ttf или .otf).")
-    p.add_argument("--ckpt", default="600.ckpt", help="Путь к файлу весов DeepVecFont-v2 (например, 600.ckpt или 600cyrlic.ckpt).")
+    p.add_argument("-i", "--input", required=True, help="Путь к шрифту (.ttf/.otf), папке проекта (svg/+png/+manifest.json), папке с изображениями или одному изображению.")
+    p.add_argument("-o", "--output", required=True, help="Выход: .ttf/.otf (сборка шрифта), .png (только font_specimen.png) или папка (экспорт svg/, png/, manifest.json и base_font.ttf).")
+    p.add_argument("--ckpt", default="", help="Путь к файлу весов DeepVecFont-v2 (для папки проекта: без --ckpt идёт чистая сборка из SVG; с --ckpt — догенерация недостающих).")
     p.add_argument("--script", choices=["auto", "latin", "cyrillic"], default="auto", help="Алфавит чекпоинта: auto (по весам/имени файла), latin (52) или cyrillic (64/66).")
     p.add_argument("--charset-file", default="", help="Пользовательский UTF-8 файл с последовательностью символов чекпоинта (переопределяет --script).")
     p.add_argument("--char-num", type=int, default=0, help="Явное число символов чекпоинта (например 64 для кириллицы без Ёё или 66 с Ёё; 0 = авто).")
@@ -4895,9 +5669,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--repack-only", action="store_true", help="Пропустить OCR и первичный инференс DeepVecFont-v2 — пересобрать шрифт из уже готовых SVG.")
     p.add_argument("--interactive", action="store_true", help="Интерактивный диалог перерисовки и замены отдельных букв (включая оригинальные).")
     p.add_argument("--refine", default="", help="Список букв для интерактивной перегенерации (например: a,g,B или а,б,д). Включает --interactive.")
-    p.add_argument("--num-quads", type=int, default=4, help="Сколько разных четвёрок эталонов показывать в интерактивном режиме (по умолчанию 4).")
-    p.add_argument("--quad-samples", type=int, default=4, help="Сколько сэмплов генерировать на каждую четвёрку в интерактивном режиме (по умолчанию 4).")
-    p.add_argument("--custom-refs", default="", help="Свои четвёрки эталонов через ';', например: 'O,C,R,D;b,o,d,c'.")
+    p.add_argument("--num-quads", type=int, default=4, help="Сколько разных наборов эталонов показывать в интерактивном режиме (по умолчанию 4).")
+    p.add_argument("--quad-samples", type=int, default=4, help="Сколько сэмплов генерировать на каждый набор эталонов в интерактивном режиме (по умолчанию 4).")
+    p.add_argument("--custom-refs", default="", help="Свои наборы эталонов через ';', например: 'O,C,R,D;b,o,d,c' или для 8-shot кириллицы: 'А,В,Н,О,а,д,к,о'.")
     p.add_argument(
         "--homoglyphs",
         choices=["none", "strict", "extended"],
@@ -4917,29 +5691,40 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_arg_parser().parse_args(argv)
 
     src_path = os.path.abspath(args.input)
-    out_path = os.path.abspath(args.output)
+    out_mode, out_path = resolve_output_mode(args.output)
     work_dir = os.path.abspath(args.work_dir)
     os.makedirs(work_dir, exist_ok=True)
 
     src_type = detect_source_type(src_path)
-    if src_type not in {"folder", "image", "font"}:
+    if src_type == "folder" and is_project_folder(src_path):
+        src_type = "project"
+    if src_type not in {"folder", "image", "font", "project"}:
         raise SystemExit(f"[ошибка] Неподдерживаемый или отсутствующий вход: {src_path} ({src_type})")
 
-    if os.path.splitext(out_path)[1].lower() not in {".ttf", ".otf"}:
-        raise SystemExit("[ошибка] Выходной файл --output должен иметь расширение .ttf или .otf.")
+    if out_mode == "font":
+        family_name = args.font_name.strip() or Path(out_path).stem
+    elif out_mode == "folder":
+        family_name = args.font_name.strip() or Path(out_path).name
+    else:
+        family_name = args.font_name.strip() or (Path(src_path).stem if src_type != "project" else Path(src_path).name)
 
-    family_name = args.font_name.strip() or Path(out_path).stem
-    potrace_bin = "" if src_type == "font" else find_potrace(args.potrace or None)
+    project_info: Optional[Dict[str, object]] = load_project_folder(src_path) if src_type == "project" else None
+    base_font_path: Optional[str] = (
+        str(project_info["base_font_path"])
+        if project_info and project_info.get("base_font_path")
+        else (src_path if src_type == "font" else None)
+    )
 
     letters_dir = os.path.join(work_dir, "my_letters")
     blocks_dir = os.path.join(work_dir, "cropped_blocks")
     selection_path = os.path.abspath(args.selection) if args.selection else os.path.join(work_dir, "selection.json")
     overrides_path = os.path.join(work_dir, "selection_overrides.json")
     preview_path = os.path.join(work_dir, "candidates_preview.png")
-    specimen_path = os.path.join(work_dir, "font_specimen.png")
+    specimen_path = out_path if out_mode == "preview" else os.path.join(work_dir, "font_specimen.png")
     state_path = os.path.join(work_dir, "run_state.json")
 
     want_interactive = bool(args.interactive or args.refine.strip())
+    ckpt_explicit = bool((args.ckpt or "").strip())
 
     # Загружаем сохранённое состояние (для --repack-only) и определяем активный алфавит (латиница / кириллица / custom)
     state: Dict[str, object] = {}
@@ -4949,19 +5734,62 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         with open(state_path, "r", encoding="utf-8") as f:
             state = json.load(f)
 
-    ckpt_path = os.path.abspath(args.ckpt) if os.path.isfile(os.path.abspath(args.ckpt)) else str(state.get("ckpt_path", os.path.abspath(args.ckpt)))
-    ckpt_meta = detect_ckpt_meta(ckpt_path, default_nshot=4) if os.path.isfile(ckpt_path) else {"ref_nshot": 4, "char_num": None}
-    effective_char_num = args.char_num if args.char_num > 0 else (ckpt_meta.get("char_num") or state.get("ckpt_char_num"))
-    saved_script = str(state.get("script_mode", "auto")) if args.repack_only and args.script == "auto" else args.script
+    if ckpt_explicit:
+        ckpt_path = os.path.abspath(args.ckpt)
+    elif src_type == "project":
+        ckpt_path = ""
+    elif args.repack_only and state.get("ckpt_path"):
+        ckpt_path = str(state["ckpt_path"])
+    else:
+        ckpt_path = os.path.abspath("600.ckpt")
+
+    ckpt_meta = detect_ckpt_meta(ckpt_path, default_nshot=4) if (ckpt_path and os.path.isfile(ckpt_path)) else {"ref_nshot": 4, "char_num": None}
+    proj_char_num = project_info.get("char_num") if project_info else None
+    effective_char_num = (
+        args.char_num
+        if args.char_num > 0
+        else (ckpt_meta.get("char_num") or (proj_char_num if isinstance(proj_char_num, int) else None) or state.get("ckpt_char_num"))
+    )
+    if args.script != "auto":
+        saved_script = args.script
+    elif project_info and project_info.get("script_mode"):
+        saved_script = str(project_info["script_mode"])
+    elif args.repack_only:
+        saved_script = str(state.get("script_mode", "auto"))
+    else:
+        saved_script = "auto"
+
     eff_charset_file = args.charset_file or (str(state.get("charset_file", "")) if args.repack_only else "")
-    resolved_script = resolve_script_mode(saved_script, ckpt_path, effective_char_num if isinstance(effective_char_num, int) else None, charset_file=eff_charset_file)
+    resolved_script = resolve_script_mode(
+        saved_script,
+        ckpt_path or (base_font_path or ""),
+        effective_char_num if isinstance(effective_char_num, int) else None,
+        charset_file=eff_charset_file,
+    )
     configure_active_charset(
         script_mode=resolved_script,
         ckpt_char_num=effective_char_num if isinstance(effective_char_num, int) else None,
         charset_file=eff_charset_file,
     )
     if ACTIVE_SCRIPT != "latin":
-        log(f"[алфавит] Режим: {ACTIVE_SCRIPT} ({len(ALL_LATIN)} символов) | чекпоинт: {os.path.basename(ckpt_path)}")
+        ckpt_lbl = os.path.basename(ckpt_path) if ckpt_path else "без чекпоинта"
+        log(f"[алфавит] Режим: {ACTIVE_SCRIPT} ({len(ALL_LATIN)} символов) | чекпоинт: {ckpt_lbl}")
+
+    # Для project-режима potrace нужен только если есть PNG без соответствующего SVG
+    project_glyphs: Dict[str, object] = resolve_project_glyphs(project_info) if project_info else {}
+    proj_glyph_svgs: Dict[str, str] = dict(project_glyphs.get("glyph_svgs") or {})  # type: ignore[arg-type]
+    proj_png_only: Dict[str, str] = dict(project_glyphs.get("png_only_chars") or {})  # type: ignore[arg-type]
+    proj_glyph_pngs: Dict[str, str] = dict(project_glyphs.get("glyph_pngs") or {})  # type: ignore[arg-type]
+    proj_untouched_orig = set(project_glyphs.get("untouched_originals") or set())  # type: ignore[arg-type]
+
+    need_potrace = (
+        src_type in {"folder", "image"}
+        or (src_type == "project" and bool(proj_png_only))
+        or (out_mode == "folder" and src_type in {"folder", "image"})
+    )
+    potrace_bin = find_potrace(args.potrace or None) if need_potrace else ""
+    if not potrace_bin and args.potrace:
+        potrace_bin = args.potrace
 
     overrides = parse_pick_arg(args.pick)
     if args.selection and os.path.isfile(selection_path):
@@ -4978,7 +5806,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 overrides[k] = int(v)
 
     svg_overrides: Dict[str, str] = {}
-    if os.path.isfile(overrides_path):
+    if os.path.isfile(overrides_path) and src_type != "project":
         try:
             with open(overrides_path, "r", encoding="utf-8") as f:
                 loaded_ov = json.load(f)
@@ -4988,13 +5816,91 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         except Exception:
             pass
 
-    if args.repack_only:
+    svgs_dir = ""
+    found_letters: Dict[str, str] = {}
+    missing_chars: List[str] = []
+    repo_dir = os.path.abspath(args.repo_dir)
+    temp_ttf = os.path.join(work_dir, "dvf2_input.ttf")
+
+    if src_type == "project":
+        log(
+            f"[проект] Папка глифов: {src_path} | SVG: {len(proj_glyph_svgs)} | PNG без SVG: {len(proj_png_only)} | "
+            f"base_font: {os.path.basename(base_font_path) if base_font_path else 'нет'}"
+        )
+        # Если --ckpt НЕ указан — чистая сборка из имеющихся SVG (и PNG fallback), без нейросети!
+        existing_covered = set(proj_glyph_svgs.keys()) | set(proj_png_only.keys())
+        missing_chars = [ch for ch in ALL_LATIN if ch not in existing_covered]
+
+        # Готовим found_letters (для референсов и превью) из имеющихся PNG/SVG проекта
+        found_letters = dict(proj_glyph_pngs)
+        if not ckpt_explicit:
+            log("      Флаг --ckpt не задан — выполняю чистую сборку из имеющихся SVG/PNG без запуска DeepVecFont-v2.")
+        else:
+            if not os.path.isfile(ckpt_path):
+                raise SystemExit(f"[ошибка] Файл весов (чекпоинт) не найден: {ckpt_path}")
+            if not missing_chars:
+                log(f"      Все {len(ALL_LATIN)} букв активного алфавита ({ACTIVE_SCRIPT}) уже есть в папке проекта — догенерация не требуется.")
+            else:
+                repo_dir = ensure_dvf2_repo(args.repo_dir, auto_clone=not args.no_clone)
+                # Строим входной temp_ttf из base_font.ttf (с заменой отредактированных SVG) или из SVG/PNG проекта
+                os.makedirs(letters_dir, exist_ok=True)
+                for ch, svg_p in proj_glyph_svgs.items():
+                    if ch not in found_letters:
+                        out_p = os.path.join(letters_dir, f"{_safe_char_file_tag(ch)}.png")
+                        if _render_char_png_from_svg(svg_p, out_p, fill_rule=args.fill_rule, size=CANVAS_SIZE):
+                            found_letters[ch] = out_p
+                seed_src_ttf = os.path.join(work_dir, "_project_seed.ttf")
+                if base_font_path and os.path.splitext(base_font_path)[1].lower() == ".ttf":
+                    edited_svgs_for_seed = {ch: p for ch, p in proj_glyph_svgs.items() if ch not in proj_untouched_orig}
+                    if edited_svgs_for_seed or proj_png_only:
+                        patch_base_font_in_place(
+                            base_font_path=base_font_path,
+                            output_path=seed_src_ttf,
+                            replacement_svgs=edited_svgs_for_seed,
+                            replacement_pngs=proj_png_only,
+                            potrace_bin=potrace_bin,
+                            blur_radius=args.blur,
+                        )
+                        prepare_complete_latin_ttf(seed_src_ttf, temp_ttf)
+                    else:
+                        prepare_complete_latin_ttf(base_font_path, temp_ttf)
+                else:
+                    assemble_final_font(
+                        output_path=seed_src_ttf,
+                        family_name=family_name,
+                        source_type="folder",
+                        source_font_path=None,
+                        real_letters_png=proj_png_only,
+                        grouped_svgs={},
+                        selected_samples={},
+                        potrace_bin=potrace_bin,
+                        blur_radius=args.blur,
+                        svg_overrides=proj_glyph_svgs,
+                    )
+                    prepare_complete_latin_ttf(seed_src_ttf, temp_ttf)
+
+                log(f"      Догенерация отсутствующих букв ({len(missing_chars)}): {''.join(missing_chars)}")
+                explicit_refs = [c.strip() for c in args.refs.replace(" ", ",").split(",") if c.strip()] if args.refs.strip() else None
+                svgs_dir = run_dvf2_pipeline(
+                    repo_dir=repo_dir,
+                    ckpt_path=ckpt_path,
+                    temp_ttf_path=temp_ttf,
+                    valid_chars=sorted(existing_covered, key=lambda c: CHAR_TO_ID[c]),
+                    real_letters_png=found_letters,
+                    n_samples=args.n_samples,
+                    max_seq_len=args.max_seq_len,
+                    ref_nshot_limit=args.ref_nshot,
+                    explicit_refs=explicit_refs,
+                    use_cpu=args.cpu,
+                    target_chars=missing_chars,
+                )
+    elif args.repack_only:
         found_letters = state["found_letters"]  # type: ignore[assignment]
         svgs_dir = str(state["svgs_dir"])
         missing_chars = list(state["missing_chars"])  # type: ignore[arg-type]
         repo_dir = str(state.get("repo_dir", os.path.abspath(args.repo_dir)))
         temp_ttf = str(state.get("temp_ttf", os.path.join(work_dir, "dvf2_input.ttf")))
-        log(f"[repack] Пересборка шрифта из готовых SVG: {svgs_dir}")
+        log(f"[repack] Пересборка из готовых SVG: {svgs_dir}")
         if svg_overrides:
             log(f"      Применяются интерактивные замены ({len(svg_overrides)}): {''.join(svg_overrides.keys())}")
     else:
@@ -5071,6 +5977,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     grouped_svgs: Dict[str, List[Tuple[int, str]]] = {}
     selected: Dict[str, int] = {}
+    generated_preview_path = ""
     if svgs_dir and os.path.isdir(svgs_dir) and missing_chars:
         grouped_svgs = discover_candidate_svgs(svgs_dir, variant=args.svg_variant)
         ref_density = measure_reference_ink_density(list(found_letters.values()))
@@ -5078,37 +5985,131 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         with open(selection_path, "w", encoding="utf-8") as f:
             json.dump(selected, f, ensure_ascii=False, indent=2)
         save_candidates_preview(grouped_svgs, missing_chars, selected, scores, masks_cache, preview_path, fill_rule=args.fill_rule)
+        generated_preview_path = preview_path
         log(f"      Контактный лист кандидатов: {preview_path}")
         log(f"      Выбранные сэмплы записаны в: {selection_path}")
 
-    log(f"[6/6] Сборка итогового шрифта (fontTools): {out_path} ...")
-    kept_lat, gen_lat, kept_other = assemble_final_font(
-        output_path=out_path,
-        family_name=family_name,
-        source_type=src_type,
-        source_font_path=src_path if src_type == "font" else None,
-        real_letters_png=found_letters,
-        grouped_svgs=grouped_svgs,
-        selected_samples=selected,
-        potrace_bin=potrace_bin,
-        blur_radius=args.blur,
-        svg_overrides=svg_overrides,
-        homoglyphs_mode=args.homoglyphs,
-        homoglyphs_overwrite=args.homoglyphs_overwrite,
-    )
+    # Собираем итоговый набор SVG (для project-режима или обычной сборки)
+    def _build_font_to_target(target_font_path: str) -> Tuple[int, int, int]:
+        if src_type == "project":
+            repl_svgs: Dict[str, str] = {}
+            # 1) Редактированные (или новые) SVG из папки проекта
+            for ch, p in proj_glyph_svgs.items():
+                if ch in proj_untouched_orig:
+                    continue
+                repl_svgs[ch] = p
+            # 2) Только что догенерированные DVF2 SVG
+            for ch, s_idx in selected.items():
+                cand_p = dict(grouped_svgs.get(ch, [])).get(s_idx)
+                if cand_p and os.path.isfile(cand_p):
+                    repl_svgs[ch] = cand_p
+            # 3) Интерактивные замены
+            for ch, p in svg_overrides.items():
+                if p and os.path.isfile(p):
+                    repl_svgs[ch] = p
+
+            if base_font_path and os.path.splitext(base_font_path)[1].lower() == ".ttf" and os.path.splitext(target_font_path)[1].lower() == ".ttf":
+                return patch_base_font_in_place(
+                    base_font_path=base_font_path,
+                    output_path=target_font_path,
+                    replacement_svgs=repl_svgs,
+                    replacement_pngs=proj_png_only,
+                    potrace_bin=potrace_bin,
+                    blur_radius=args.blur,
+                    homoglyphs_mode=args.homoglyphs,
+                    homoglyphs_overwrite=args.homoglyphs_overwrite,
+                )
+            # Fallback (например, вывод в .otf или нет base_font.ttf)
+            merged_ov = dict(proj_glyph_svgs)
+            merged_ov.update(repl_svgs)
+            return assemble_final_font(
+                output_path=target_font_path,
+                family_name=family_name,
+                source_type="font" if base_font_path else "folder",
+                source_font_path=base_font_path,
+                real_letters_png=proj_png_only,
+                grouped_svgs=grouped_svgs,
+                selected_samples=selected,
+                potrace_bin=potrace_bin,
+                blur_radius=args.blur,
+                svg_overrides=merged_ov,
+                homoglyphs_mode=args.homoglyphs,
+                homoglyphs_overwrite=args.homoglyphs_overwrite,
+            )
+        return assemble_final_font(
+            output_path=target_font_path,
+            family_name=family_name,
+            source_type=src_type,
+            source_font_path=src_path if src_type == "font" else None,
+            real_letters_png=found_letters,
+            grouped_svgs=grouped_svgs,
+            selected_samples=selected,
+            potrace_bin=potrace_bin,
+            blur_radius=args.blur,
+            svg_overrides=svg_overrides,
+            homoglyphs_mode=args.homoglyphs,
+            homoglyphs_overwrite=args.homoglyphs_overwrite,
+        )
+
     script_lbl = "кириллица" if ACTIVE_SCRIPT == "cyrillic" else ("алфавит" if ACTIVE_SCRIPT == "custom" else "латиница")
-    save_specimen_preview(out_path, specimen_path, title=f"{family_name} | {script_lbl}: {kept_lat} исх. + {gen_lat} DeepVecFont-v2 | прочих глифов: {kept_other}")
-    log(f"Готово! Сохранено: {out_path}")
-    log(f"  • Исходные буквы ({script_lbl}): {kept_lat} | Сгенерировано/заменено: {gen_lat} | Сохранено цифр/знаков/прочих: {kept_other}")
-    log(f"  • Образец шрифта: {specimen_path}")
+    font_target_path = out_path if out_mode == "font" else os.path.join(work_dir, "_smart_tmp.ttf")
+
+    log(
+        f"[6/6] Сборка {'итогового шрифта' if out_mode == 'font' else 'временного шрифта для превью/экспорта'} "
+        f"(fontTools{' + in-place base_font.ttf' if (src_type == 'project' and base_font_path) else ''}) ..."
+    )
+    kept_lat, gen_lat, kept_other = _build_font_to_target(font_target_path)
+    save_specimen_preview(font_target_path, specimen_path, title=f"{family_name} | {script_lbl}: {kept_lat} исх. + {gen_lat} доб./зам. | прочих глифов: {kept_other}")
+
+    if out_mode == "preview":
+        try:
+            if os.path.isfile(font_target_path):
+                os.remove(font_target_path)
+        except OSError:
+            pass
+        log(f"Готово! Сохранено превью (font_specimen): {out_path}")
+        log(f"  • Исходные буквы ({script_lbl}): {kept_lat} | Сгенерировано/заменено: {gen_lat} | Сохранено цифр/знаков/прочих: {kept_other}")
+    elif out_mode == "folder":
+        exp_res = export_project_folder(
+            out_dir=out_path,
+            family_name=family_name,
+            source_type=src_type,
+            source_font_path=src_path if src_type == "font" else None,
+            base_font_path=base_font_path,
+            real_letters_png=found_letters,
+            grouped_svgs=grouped_svgs,
+            selected_samples=selected,
+            svg_overrides=svg_overrides,
+            existing_glyph_svgs=proj_glyph_svgs if src_type == "project" else None,
+            preview_path=generated_preview_path,
+            specimen_path=specimen_path,
+            fill_rule=args.fill_rule,
+            potrace_bin=potrace_bin,
+            blur_radius=args.blur,
+        )
+        try:
+            if os.path.isfile(font_target_path):
+                os.remove(font_target_path)
+        except OSError:
+            pass
+        log(f"Готово! Экспортирована папка проекта: {out_path}")
+        log(
+            f"  • Глифы: {exp_res['total']} (исх.: {exp_res['exported_original']}, доб./изм.: {exp_res['exported_generated']}) | "
+            f"base_font: {exp_res['base_font'] or 'нет'}"
+        )
+        log(f"  • Сборка шрифта из папки: python {os.path.basename(__file__)} -i \"{out_path}\" -o \"{family_name}.ttf\"")
+    else:
+        log(f"Готово! Сохранено: {out_path}")
+        log(f"  • Исходные буквы ({script_lbl}): {kept_lat} | Сгенерировано/заменено: {gen_lat} | Сохранено цифр/знаков/прочих: {kept_other}")
+        log(f"  • Образец шрифта: {specimen_path}")
 
     if want_interactive:
-        if not os.path.isfile(ckpt_path):
-            raise SystemExit(f"[ошибка] Для интерактивной перегенерации не найден чекпоинт: {ckpt_path}")
+        if not ckpt_path or not os.path.isfile(ckpt_path):
+            raise SystemExit(f"[ошибка] Для интерактивной перегенерации не найден чекпоинт: {ckpt_path or '(не указан --ckpt)'}")
         if not os.path.isfile(temp_ttf):
-            if src_type == "font":
-                prepare_complete_latin_ttf(src_path, temp_ttf)
-            else:
+            if base_font_path:
+                prepare_complete_latin_ttf(base_font_path, temp_ttf)
+            elif src_type in {"folder", "image"}:
                 build_dvf2_input_ttf(found_letters, temp_ttf, potrace_bin, blur_radius=args.blur)
         repo_dir = ensure_dvf2_repo(repo_dir, auto_clone=not args.no_clone)
         svg_overrides = run_interactive_refinement(
@@ -5116,10 +6117,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             ckpt_path=ckpt_path,
             temp_ttf_path=temp_ttf,
             found_letters=found_letters,
-            out_path=out_path,
+            out_path=font_target_path,
             family_name=family_name,
-            src_type=src_type,
-            src_path=src_path,
+            src_type="font" if base_font_path else src_type,
+            src_path=base_font_path or src_path,
             grouped_svgs=grouped_svgs,
             selected_samples=selected,
             svg_overrides=svg_overrides,
@@ -5140,11 +6141,43 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             homoglyphs_mode=args.homoglyphs,
             homoglyphs_overwrite=args.homoglyphs_overwrite,
         )
+        if out_mode == "folder":
+            export_project_folder(
+                out_dir=out_path,
+                family_name=family_name,
+                source_type=src_type,
+                source_font_path=src_path if src_type == "font" else None,
+                base_font_path=base_font_path,
+                real_letters_png=found_letters,
+                grouped_svgs=grouped_svgs,
+                selected_samples=selected,
+                svg_overrides=svg_overrides,
+                existing_glyph_svgs=proj_glyph_svgs if src_type == "project" else None,
+                preview_path=generated_preview_path,
+                specimen_path=specimen_path,
+                fill_rule=args.fill_rule,
+                potrace_bin=potrace_bin,
+                blur_radius=args.blur,
+            )
+            try:
+                if os.path.isfile(font_target_path):
+                    os.remove(font_target_path)
+            except OSError:
+                pass
+        elif out_mode == "preview":
+            try:
+                if os.path.isfile(font_target_path):
+                    os.remove(font_target_path)
+            except OSError:
+                pass
     else:
         if missing_chars and svgs_dir:
             log("  • Чтобы заменить любой сэмпл из текущего прогона:")
             log(f"    python {os.path.basename(__file__)} -i \"{src_path}\" -o \"{out_path}\" --work-dir \"{work_dir}\" --pick B=2,g=4 --repack-only")
-        log("  • Чтобы интерактивно перерисовать отдельные буквы (в т.ч. оригинальные) по разным четвёркам эталонов:")
+        if out_mode == "font":
+            log("  • Чтобы экспортировать редактируемую папку (svg/, png/, base_font.ttf):")
+            log(f"    python {os.path.basename(__file__)} -i \"{src_path}\" -o \"{Path(out_path).stem}_project\" --work-dir \"{work_dir}\" --repack-only")
+        log("  • Чтобы интерактивно перерисовать отдельные буквы (в т.ч. оригинальные):")
         log(f"    python {os.path.basename(__file__)} -i \"{src_path}\" -o \"{out_path}\" --work-dir \"{work_dir}\" --repack-only --interactive")
     return 0
 

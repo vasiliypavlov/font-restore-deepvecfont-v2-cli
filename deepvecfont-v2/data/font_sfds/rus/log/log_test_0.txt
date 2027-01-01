@@ -1,1 +1,0 @@
-font palab, char 06's sfd is not a valid path

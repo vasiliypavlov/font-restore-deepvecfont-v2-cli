@@ -11,3 +11,14 @@ __pycache__/
 /deepvecfont-v2/data/font_sfds/rus/test
 /deepvecfont-v2/data/font_sfds/rus/train
 /deepvecfont-v2/experiments/dvf_rus_8shot_main_model
+/data/font_ttfs/rus
+/deepvecfont-v2/data/font_sfds
+/deepvecfont-v2/experiments/dvf_rus_serif_ft_main_model
+/deepvecfont-v2/data/font_sfds/rus/log
+/deepvecfont-v2/data/font_sfds
+
+#fonts
+*.ttf
+/Pamela_Colman_Smith_font_latin
+/deepvecfont-v2/experiments/dvf_base_exp_eng_main_model/results
+/deepvecfont-v2/data/font_sfds
