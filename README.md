@@ -22,7 +22,7 @@ DeepVecFont-v2 Local CLI решает задачу иначе:
 - Положите скачанный файл весов (например, `600.ckpt`) в папку со скриптом или укажите путь к нему через `--ckpt`.
 - Если вы также скачиваете датасет, поместите папку `data` в корневой каталог репозитория (`deepvecfont-v2/data`).
 
-Для кириллицы чекпоинт (`80_2800.ckpt`)[https://github.com/vasiliypavlov/font-restore-deepvecfont-v2-cli/releases/download/v0.2.4/80_2800.ckpt].
+Для кириллицы чекпоинт [`80_2800.ckpt`](https://github.com/vasiliypavlov/font-restore-deepvecfont-v2-cli/releases/download/v0.2.4/80_2800.ckpt).
 
 - Кириллица (А–Я, а–я без Ёё), 64 символа
 - 8 символов (базовый набор: А, В, Н, О, а, д, к, о)
