@@ -1428,8 +1428,9 @@ def extract_letters_from_images(
         except Exception:
             gpu_available = False
 
-    log(f"[2/6] EasyOCR ({'GPU' if gpu_available else 'CPU'}): сканирование {len(image_paths)} изобр., режим '{search_mode}' ...")
-    reader = easyocr.Reader(["en"], gpu=gpu_available)
+    ocr_langs = ["ru", "en"] if ACTIVE_SCRIPT == "cyrillic" else ["en"]
+    log(f"[2/6] EasyOCR ({'GPU' if gpu_available else 'CPU'}, {ocr_langs}): сканирование {len(image_paths)} изобр., режим '{search_mode}' ...")
+    reader = easyocr.Reader(ocr_langs, gpu=gpu_available)
 
     extracted_blocks = []
     for img_path in image_paths:
@@ -1447,7 +1448,7 @@ def extract_letters_from_images(
         stem = Path(img_path).stem
         for idx, (bbox, text, conf) in enumerate(results):
             clean_str = "".join(c for c in text if c in ALL_LATIN)
-            if conf < ocr_conf or len(clean_str) < 2:
+            if conf < ocr_conf or len(clean_str) < 1:
                 continue
             pts = np.array(bbox, dtype=np.int32)
             x1 = max(0, int(pts[:, 0].min()) - 4)
@@ -1498,10 +1499,10 @@ def extract_letters_from_images(
     result = {ch: info[1] for ch, info in sorted(saved_best.items(), key=lambda kv: CHAR_TO_ID[kv[0]])}
     found_u = "".join(c for c in LATIN_UPPER if c in result)
     found_l = "".join(c for c in LATIN_LOWER if c in result)
-    log(f"      Извлечено букв ({len(result)}/52): заглавные [{found_u or '—'}], строчные [{found_l or '—'}].")
+    log(f"      Извлечено букв ({len(result)}/{len(ALL_LATIN)}): заглавные [{found_u or '—'}], строчные [{found_l or '—'}].")
     if not result:
         raise RuntimeError(
-            "Не удалось извлечь ни одной латинской буквы. Попробуйте другой --search-mode "
+            "Не удалось извлечь ни одной буквы активного алфавита. Попробуйте другой --search-mode "
             "(например, 'full') или уменьшите --ocr-conf (например, 0.2)."
         )
     return result
@@ -4989,8 +4990,37 @@ def resolve_output_mode(raw_output: str) -> Tuple[str, str]:
     )
 
 
+_NAMED_GLYPH_STEM_RE = re.compile(r"^(?:id\d+_[UL]|(?:uni|u\+)[0-9A-Fa-f]{4,6}|[UL]_.)$", re.IGNORECASE)
+
+
+def _has_flat_named_glyphs(path: str) -> bool:
+    """
+    Возвращает True, если папка напрямую содержит именованные файлы глифов
+    (id00_U.png, id32_L.svg, U_A.png, uni0410.png и т. п.) — например, передана
+    подпапка project/png или project/svg вместо корня проекта.
+    """
+    if not os.path.isdir(path):
+        return False
+    try:
+        entries = os.listdir(path)
+    except OSError:
+        return False
+    total = 0
+    matched = 0
+    for fn in entries:
+        stem, ext = os.path.splitext(fn)
+        ext_l = ext.lower()
+        if ext_l == ".svg" or ext_l in IMAGE_EXTS:
+            if not os.path.isfile(os.path.join(path, fn)):
+                continue
+            total += 1
+            if _NAMED_GLYPH_STEM_RE.match(stem.strip()):
+                matched += 1
+    return matched >= 2 and matched * 2 >= total
+
+
 def is_project_folder(path: str) -> bool:
-    """Возвращает True, если папка является проектом глифов (manifest.json или подпапки svg/ / png/)."""
+    """Возвращает True, если папка является проектом глифов (manifest.json, подпапки svg/ / png/ или прямые именованные глифы)."""
     if not os.path.isdir(path):
         return False
     if os.path.isfile(os.path.join(path, "manifest.json")):
@@ -5003,7 +5033,7 @@ def is_project_folder(path: str) -> bool:
                     return True
             except OSError:
                 pass
-    return False
+    return _has_flat_named_glyphs(path)
 
 
 def _find_base_font_in_project(project_dir: str, manifest: Optional[Dict[str, object]] = None) -> Optional[str]:
@@ -5134,17 +5164,14 @@ def _match_char_from_stem(stem: str) -> Optional[str]:
 
 def load_project_folder(project_dir: str) -> Dict[str, object]:
     """
-    Читает папку проекта глифов (manifest.json + svg/ + png/ + опционально base_font.ttf/.otf).
+    Читает папку проекта глифов (manifest.json + svg/ + png/ + опционально base_font.ttf/.otf),
+    а также прямую подпапку с именованными файлами глифов (например, project/png или project/svg).
     Приоритет источников: svg/ -> png/ (fallback).
-    Возвращает словарь:
-      • manifest, script_mode, char_num, charset, base_font_path
-      • glyph_svgs: {ch: svg_path}
-      • glyph_pngs: {ch: png_path}
-      • untouched_originals: set[str] (оригинальные глифы из base_font.ttf, чей SVG не редактировался)
     """
     manifest_path = os.path.join(project_dir, "manifest.json")
     manifest: Dict[str, object] = {}
-    if os.path.isfile(manifest_path):
+    has_own_manifest = os.path.isfile(manifest_path)
+    if has_own_manifest:
         try:
             with open(manifest_path, "r", encoding="utf-8") as f:
                 manifest = json.load(f)
@@ -5152,23 +5179,49 @@ def load_project_folder(project_dir: str) -> Dict[str, object]:
             log(f"[предупреждение] Не удалось прочитать {manifest_path}: {e}")
             manifest = {}
 
+    is_flat_glyph_dir = (
+        not has_own_manifest
+        and not os.path.isdir(os.path.join(project_dir, "svg"))
+        and not os.path.isdir(os.path.join(project_dir, "png"))
+        and _has_flat_named_glyphs(project_dir)
+    )
+
+    # Если передана подпапка project/png или project/svg, подхватываем только метаданные алфавита
+    # из родительского manifest.json (не подмешивая соседнюю папку svg/ без явного запроса).
+    hint_script = str(manifest.get("script_mode") or "").strip().lower()
+    hint_char_num = manifest.get("char_num")
+    hint_charset = str(manifest.get("charset") or "")
+    if is_flat_glyph_dir and os.path.basename(os.path.normpath(project_dir)).lower() in ("png", "svg"):
+        parent_manifest_path = os.path.join(os.path.dirname(os.path.normpath(project_dir)), "manifest.json")
+        if os.path.isfile(parent_manifest_path):
+            try:
+                with open(parent_manifest_path, "r", encoding="utf-8") as f:
+                    p_mani = json.load(f)
+                hint_script = hint_script or str(p_mani.get("script_mode") or "").strip().lower()
+                hint_char_num = hint_char_num or p_mani.get("char_num")
+                hint_charset = hint_charset or str(p_mani.get("charset") or "")
+            except Exception:
+                pass
+
     base_font_path = _find_base_font_in_project(project_dir, manifest)
 
     return {
         "project_dir": project_dir,
         "manifest": manifest,
+        "is_flat_glyph_dir": is_flat_glyph_dir,
         "base_font_path": base_font_path,
-        "script_mode": str(manifest.get("script_mode") or "").strip().lower(),
-        "char_num": manifest.get("char_num"),
-        "charset": str(manifest.get("charset") or ""),
+        "script_mode": hint_script,
+        "char_num": hint_char_num,
+        "charset": hint_charset,
         "fill_rule": str(manifest.get("fill_rule") or "nonzero"),
     }
 
 
 def resolve_project_glyphs(project_info: Dict[str, object]) -> Dict[str, object]:
     """
-    После configure_active_charset() сканирует svg/ и png/ проекта,
-    связывая файлы с символами активного алфавита и проверяя sha256 нетронутых оригиналов.
+    После configure_active_charset() сканирует svg/ и png/ проекта (либо саму папку,
+    если передана плоская подпапка с именованными файлами глифов), связывая файлы
+    с символами активного алфавита и проверяя sha256 нетронутых оригиналов.
     """
     project_dir = str(project_info["project_dir"])
     manifest = project_info.get("manifest") or {}
@@ -5176,6 +5229,7 @@ def resolve_project_glyphs(project_info: Dict[str, object]) -> Dict[str, object]
     if not isinstance(m_glyphs, dict):
         m_glyphs = {}
     base_font_path = project_info.get("base_font_path")
+    is_flat_glyph_dir = bool(project_info.get("is_flat_glyph_dir"))
 
     glyph_svgs: Dict[str, str] = {}
     glyph_pngs: Dict[str, str] = {}
@@ -5204,24 +5258,27 @@ def resolve_project_glyphs(project_info: Dict[str, object]) -> Dict[str, object]
         if png_p and os.path.isfile(png_p):
             glyph_pngs[ch] = png_p
 
-    # 2) Дополняем файлами из svg/ и png/, если пользователь добавил/заменил файлы вручную
-    svg_dir = os.path.join(project_dir, "svg")
-    if os.path.isdir(svg_dir):
-        for fn in sorted(os.listdir(svg_dir)):
-            if os.path.splitext(fn)[1].lower() != ".svg":
-                continue
-            ch = _match_char_from_stem(os.path.splitext(fn)[0])
-            if ch and ch not in glyph_svgs:
-                glyph_svgs[ch] = os.path.join(svg_dir, fn)
+    # 2) Дополняем файлами из svg/ и png/ (или самой папки в плоском режиме)
+    svg_scan_dirs = [project_dir] if is_flat_glyph_dir else [os.path.join(project_dir, "svg")]
+    png_scan_dirs = [project_dir] if is_flat_glyph_dir else [os.path.join(project_dir, "png")]
 
-    png_dir = os.path.join(project_dir, "png")
-    if os.path.isdir(png_dir):
-        for fn in sorted(os.listdir(png_dir)):
-            if os.path.splitext(fn)[1].lower() not in IMAGE_EXTS:
-                continue
-            ch = _match_char_from_stem(os.path.splitext(fn)[0])
-            if ch and ch not in glyph_pngs:
-                glyph_pngs[ch] = os.path.join(png_dir, fn)
+    for svg_dir in svg_scan_dirs:
+        if os.path.isdir(svg_dir):
+            for fn in sorted(os.listdir(svg_dir)):
+                if os.path.splitext(fn)[1].lower() != ".svg":
+                    continue
+                ch = _match_char_from_stem(os.path.splitext(fn)[0])
+                if ch and ch not in glyph_svgs:
+                    glyph_svgs[ch] = os.path.join(svg_dir, fn)
+
+    for png_dir in png_scan_dirs:
+        if os.path.isdir(png_dir):
+            for fn in sorted(os.listdir(png_dir)):
+                if os.path.splitext(fn)[1].lower() not in IMAGE_EXTS:
+                    continue
+                ch = _match_char_from_stem(os.path.splitext(fn)[0])
+                if ch and ch not in glyph_pngs:
+                    glyph_pngs[ch] = os.path.join(png_dir, fn)
 
     # Приоритет: SVG важнее PNG; если SVG отсутствует — PNG может использоваться как fallback
     png_only_chars = {ch: p for ch, p in glyph_pngs.items() if ch not in glyph_svgs}
