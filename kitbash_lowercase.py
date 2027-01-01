@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Универсальный процедурный генератор строчных букв (Latin a-z и Cyrillic а-я, ё)
-методом kitbashing из существующих заглавных глифов (U+0041..U+005A, U+0410..U+042F, U+0401).
+Универсальный процедурный генератор строчных букв (Latin a-z, Cyrillic а-я, ё),
+цифр (0-9) и знаков препинания/пунктуации методом донорской сборки (kitbashing)
+из существующих заглавных глифов (U+0041..U+005A, U+0410..U+042F, U+0401).
 
 Поддерживает:
   • Прямой вход в виде папки проекта (например Pamela_Colman_Smith_font) ИЛИ подпапки png/.
-  • Кириллицу (33 буквы: а-я, ё) и латиницу (26 букв: a-z) — по отдельности или вместе (--script auto|latin|cyrillic|both).
+  • Кириллицу (33 буквы: а-я, ё) и латиницу (26 букв: a-z) — по отдельности, вместе или пропустить (--script auto|latin|cyrillic|both|none).
+  • Цифры (0-9) и знаки препинания/типографики (42 глифа) из донорских O/О, H/Н, X/Х, S, N и текстуры штриха (--symbols all|digits|punct|none).
   • Внутренний 4x-суперсэмплинг (по умолчанию 512px) с компенсацией толщины штриха:
     сохраняет засечки и контраст даже при входе 128x128.
   • Безопасную работу с кириллическими путями на Windows (np.fromfile / cv2.imencode).
-  • Превью-листы с настоящей отрисовкой кириллицы (Pillow + TTF) и линиями метрик.
+  • Превью-листы с настоящей отрисовкой кириллицы и символов (Pillow + TTF) и линиями метрик.
+  • По умолчанию включён режим --symbols all, а уже существующие исходные цифры и знаки во входной папке не перезаписываются без флага --overwrite; сгенерировать только их можно командой python kitbash_lowercase.py -i Pamela_Colman_Smith_font -o ./out --script none --symbols all. 
 """
 
 from __future__ import annotations
@@ -28,6 +31,8 @@ LATIN_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 LATIN_LOWER = "abcdefghijklmnopqrstuvwxyz"
 CYR_UPPER = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
 CYR_LOWER = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+DIGITS = "0123456789"
+PUNCT_CHARS = ".,:;!?-–—_…'\"“”„«»()[]{}/\\|+=×*$%#@&№§<>~^"
 
 # Взаимные визуальные двойники (для поиска базовых примитивов, если часть букв отсутствует)
 HOMOGLYPH_MAP: Dict[str, str] = {
@@ -41,16 +46,18 @@ HOMOGLYPH_MAP: Dict[str, str] = {
 
 _HELP_TEXT: Dict[str, Dict[str, str]] = {
     "ru": {
-        "desc": "Процедурный генератор строчных букв (латиница a-z и кириллица а-я, ё) из заглавных U+XXXX.png.",
+        "desc": "Процедурный генератор строчных букв (a-z, а-я, ё), цифр (0-9) и пунктуации методом донорской сборки из заглавных U+XXXX.png.",
         "epilog": (
             "Примеры:\n"
-            "  python kitbash_lowercase.py -i Pamela_Colman_Smith_font -o ./out_cyr\n"
+            "  python kitbash_lowercase.py -i Pamela_Colman_Smith_font -o ./out_full\n"
             "  python kitbash_lowercase.py -i Pamela_Colman_Smith_font/png -o ./out_cyr --script cyrillic --copy-caps\n"
-            "  python kitbash_lowercase.py -i ./latin_caps -o ./out_lat --script latin --x-ratio 0.72\n"
+            "  python kitbash_lowercase.py -i ./latin_caps -o ./out_sym --script none --symbols all\n"
         ),
         "input": "Папка с U+XXXX.png или корень папки проекта (автоматически использует подпапку png/).",
-        "output": "Папка для сохранения строчных U+XXXX.png и превью (по умолчанию ./lowercase_out).",
-        "script": "Набор для генерации: auto (по найденным заглавным), latin (a-z), cyrillic (а-я, ё) или both.",
+        "output": "Папка для сохранения сгенерированных U+XXXX.png и превью (по умолчанию ./lowercase_out).",
+        "script": "Набор букв: auto (по найденным заглавным), latin (a-z), cyrillic (а-я, ё), both или none.",
+        "symbols": "Дополнительная генерация: all (цифры и пунктуация), digits (0-9), punct (знаки) или none.",
+        "overwrite": "Перезаписывать цифры и знаки, даже если их исходные U+XXXX.png уже есть во входной папке.",
         "style": "Стиль кириллицы: classic (настоящие строчные а, б, е, р, у, ф, д) или smallcaps (уменьшенные прописные с выносными).",
         "x_ratio": "Отношение x-height к высоте заглавных (по умолчанию 0.70).",
         "w_scale": "Базовый коэффициент ширины строчных относительно заглавных (по умолчанию 0.74; книжная плотность ~0.72–0.75).",
@@ -60,16 +67,18 @@ _HELP_TEXT: Dict[str, Dict[str, str]] = {
         "smooth": "Сохранять мягкое сглаживание (grayscale) вместо жёсткого бинарного порога.",
     },
     "en": {
-        "desc": "Procedural kitbash generator for Latin (a-z) and Cyrillic (а-я, ё) lowercase glyphs from uppercase U+XXXX.png.",
+        "desc": "Procedural kitbash generator for lowercase letters (a-z, а-я, ё), digits (0-9), and punctuation from uppercase U+XXXX.png.",
         "epilog": (
             "Examples:\n"
-            "  python kitbash_lowercase.py -i Pamela_Colman_Smith_font -o ./out_cyr\n"
+            "  python kitbash_lowercase.py -i Pamela_Colman_Smith_font -o ./out_full\n"
             "  python kitbash_lowercase.py -i Pamela_Colman_Smith_font/png -o ./out_cyr --script cyrillic --copy-caps\n"
-            "  python kitbash_lowercase.py -i ./latin_caps -o ./out_lat --script latin --x-ratio 0.72 --w-scale 0.74\n"
+            "  python kitbash_lowercase.py -i ./latin_caps -o ./out_sym --script none --symbols all\n"
         ),
         "input": "Folder with U+XXXX.png or project root folder (auto-uses png/ subfolder if present).",
-        "output": "Output directory for generated lowercase U+XXXX.png and preview sheet (default: ./lowercase_out).",
-        "script": "Target script: auto (from detected caps), latin (a-z), cyrillic (а-я, ё), or both.",
+        "output": "Output directory for generated U+XXXX.png and preview sheets (default: ./lowercase_out).",
+        "script": "Letter script: auto (from detected caps), latin (a-z), cyrillic (а-я, ё), both, or none.",
+        "symbols": "Extra glyphs: all (digits + punctuation), digits (0-9), punct (punctuation/symbols), or none.",
+        "overwrite": "Overwrite digits and punctuation even if their U+XXXX.png already exists in the input folder.",
         "style": "Cyrillic style: classic (true lowercase а, б, е, р, у, ф, д) or smallcaps (compensated small caps with descenders).",
         "x_ratio": "Ratio of x-height to cap height (default: 0.70).",
         "w_scale": "Base horizontal width ratio for lowercase relative to caps (default: 0.74; book density ~0.72–0.75).",
@@ -1274,6 +1283,8 @@ def measure_metrics(caps: Dict[str, np.ndarray], work_size: int, x_ratio: float)
 
 
 def detect_target_scripts(requested: str, caps: Dict[str, np.ndarray]) -> List[str]:
+    if requested == "none":
+        return []
     has_lat = sum(1 for c in LATIN_UPPER if c in caps)
     has_cyr = sum(1 for c in CYR_UPPER if c in caps)
     if requested == "latin":
@@ -1786,6 +1797,1088 @@ def generate_cyrillic_lowercase(
     return out
 
 
+# ==============================================================================
+# Генерация цифр (0–9) и знаков препинания / пунктуации методом донорской сборки
+# ==============================================================================
+
+def _stroke_broad_nib_line(
+    canvas: np.ndarray,
+    p0: Tuple[float, float],
+    p1: Tuple[float, float],
+    rx: float,
+    ry: float,
+    taper_end: float = 1.0,
+    steps: int = 80,
+) -> None:
+    """Рисует прямой штрих плоским пером (толстые вертикали rx, тонкие горизонтали ry)."""
+    mx = (p0[0] + p1[0]) * 0.5
+    my = (p0[1] + p1[1]) * 0.5
+    _stroke_broad_nib_bezier(canvas, p0, (mx, my), (mx, my), p1, rx=rx, ry=ry, taper_end=taper_end, steps=steps)
+
+
+def _draw_broad_nib_ellipse_ring(
+    target_w: int,
+    target_h: int,
+    rx_stroke: float,
+    ry_stroke: float,
+) -> np.ndarray:
+    """Рисует чистый антиквенный овал (толстые бока, тонкие верх и низ) с гарантированным просветом."""
+    tw = max(12, int(round(target_w)))
+    th = max(12, int(round(target_h)))
+    sx = max(2.0, min(rx_stroke, tw * 0.24))
+    sy = max(1.6, min(ry_stroke, th * 0.22))
+    img = np.zeros((th, tw), dtype=np.uint8)
+    cx_e = (tw - 1) / 2.0
+    cy_e = (th - 1) / 2.0
+    rx_p = max(2.0, tw / 2.0 - sx - 0.5)
+    ry_p = max(2.0, th / 2.0 - sy - 0.5)
+    steps = 140
+    for i in range(steps + 1):
+        ang = (2.0 * np.pi * i) / float(steps)
+        px = cx_e + rx_p * np.cos(ang)
+        py = cy_e + ry_p * np.sin(ang)
+        cv2.ellipse(
+            img,
+            (int(round(px)), int(round(py))),
+            (max(1, int(round(sx))), max(1, int(round(sy)))),
+            0, 0, 360, 255, -1,
+        )
+    return trim_mask(img)
+
+
+def _make_donor_ring(
+    caps: Dict[str, np.ndarray],
+    metrics: Dict[str, float],
+    target_w: float,
+    target_h: float,
+    stem_ratio: float = 0.86,
+) -> np.ndarray:
+    """
+    Масштабирует донорскую O/О под заданные габариты (сохраняя живую фактуру оттиска).
+    Если внутренний просвет слишком сжался при сильном уменьшении, аккуратно переключается
+    на плоское антиквенное перо с теми же пропорциями stem_w/thin_w.
+    """
+    cap_top = int(metrics["cap_top"])
+    baseline = int(metrics["baseline"])
+    stem_w = float(metrics["stem_w"])
+    thin_w = float(metrics["thin_w"])
+    tw = max(10, int(round(target_w)))
+    th = max(10, int(round(target_h)))
+
+    o_src = _get_cap(caps, "O")
+    if o_src is not None:
+        o_crop = extract_crop(o_src, cap_top, baseline)
+        # Сначала пробуем чистый ресайз без избыточной дилатации, чтобы не залить очко
+        interp = cv2.INTER_CUBIC if (tw > o_crop.shape[1] or th > o_crop.shape[0]) else cv2.INTER_AREA
+        cand = cv2.resize(o_crop, (tw, th), interpolation=interp)
+        _, cand = cv2.threshold(cand, 127, 255, cv2.THRESH_BINARY)
+        # При сильном уменьшении слегка добираем вес только если очко остаётся открытым
+        avg_scale = (tw / float(max(1, o_crop.shape[1])) + th / float(max(1, o_crop.shape[0]))) * 0.5
+        desired_diff = stem_w * stem_ratio - stem_w * avg_scale
+        if desired_diff > 1.8:
+            comp = resize_and_compensate(o_crop, tw, th, stem_w, min(stem_ratio, 0.84))
+            ch, cw = comp.shape
+            mid_comp = comp[int(ch * 0.36):int(ch * 0.64), int(cw * 0.36):int(cw * 0.64)]
+            if mid_comp.size > 0 and float(np.mean(mid_comp == 0)) >= 0.38:
+                cand = comp
+        ch, cw = cand.shape
+        mid = cand[int(ch * 0.35):int(ch * 0.65), int(cw * 0.35):int(cw * 0.65)]
+        if mid.size > 0 and float(np.mean(mid == 0)) >= 0.25:
+            return trim_mask(cand)
+
+    return _draw_broad_nib_ellipse_ring(
+        tw, th,
+        rx_stroke=max(2.0, stem_w * stem_ratio * 0.44),
+        ry_stroke=max(1.5, thin_w * stem_ratio * 0.44),
+    )
+
+
+def _make_donor_bar(
+    prims: Dict[str, np.ndarray],
+    target_w: float,
+    target_h: float,
+    stem_w: float,
+) -> np.ndarray:
+    """Масштабирует донорскую перекладину (из H/Н) под тире, дефис, знак равенства и подчёркивание."""
+    tw = max(4, int(round(target_w)))
+    th = max(3, int(round(target_h)))
+    bar = prims.get("crossbar")
+    if bar is not None and bar.size > 0:
+        interp = cv2.INTER_CUBIC if (tw > bar.shape[1] or th > bar.shape[0]) else cv2.INTER_AREA
+        res = cv2.resize(bar, (tw, th), interpolation=interp)
+        _, res = cv2.threshold(res, 120, 255, cv2.THRESH_BINARY)
+        res = trim_mask(res)
+        if res.size > 0:
+            # Доводим до нужной высоты, если trim_mask подрезал слишком тонкий край
+            if res.shape[0] < max(2, th - 2):
+                res = cv2.resize(res, (max(4, res.shape[1]), th), interpolation=cv2.INTER_LINEAR)
+                _, res = cv2.threshold(res, 120, 255, cv2.THRESH_BINARY)
+            return res
+    return np.full((th, tw), 255, dtype=np.uint8)
+
+
+def _make_comma_shape(sw: float, tw: float, drop_h: float, flipped: bool = False) -> np.ndarray:
+    """Рисует классическую каплевидную запятую (используется для , ; ' \" “ ” „)."""
+    dot_r = max(3.0, sw * 0.50)
+    dh = max(dot_r * 2.4, drop_h)
+    pad = int(round(dot_r)) + 4
+    w = int(round(dot_r * 2.6)) + pad * 2
+    h = int(round(dh + dot_r * 1.4)) + pad
+    img = np.zeros((h, w), dtype=np.uint8)
+
+    head_cx = w * 0.58
+    head_cy = pad * 0.5 + dot_r
+    cv2.circle(img, (int(round(head_cx)), int(round(head_cy))), int(round(dot_r)), 255, -1)
+    tip_x = head_cx - dot_r * 1.15
+    tip_y = head_cy + dh * 0.90
+    _stroke_broad_nib_bezier(
+        img,
+        (head_cx + dot_r * 0.34, head_cy + dot_r * 0.12),
+        (head_cx + dot_r * 0.38, head_cy + dh * 0.52),
+        (head_cx - dot_r * 0.16, head_cy + dh * 0.78),
+        (tip_x, tip_y),
+        rx=max(1.5, dot_r * 0.42),
+        ry=max(1.5, tw * 0.34),
+        taper_end=0.42,
+        steps=70,
+    )
+    if flipped:
+        img = cv2.rotate(img, cv2.ROTATE_180)
+    return trim_mask(img)
+
+
+def _draw_textured_diag_bar(
+    canvas: np.ndarray,
+    p0: Tuple[float, float],
+    p1: Tuple[float, float],
+    thickness: float,
+) -> None:
+    """Рисует ровную диагональную полосу (для /, \\, #, 4, 7, % и №) с чистыми срезами."""
+    dx = p1[0] - p0[0]
+    dy = p1[1] - p0[1]
+    length = float(np.hypot(dx, dy))
+    if length < 1.0:
+        return
+    nx = -dy / length * (thickness * 0.5)
+    ny = dx / length * (thickness * 0.5)
+    pts = np.array([
+        [int(round(p0[0] + nx)), int(round(p0[1] + ny))],
+        [int(round(p0[0] - nx)), int(round(p0[1] - ny))],
+        [int(round(p1[0] - nx)), int(round(p1[1] - ny))],
+        [int(round(p1[0] + nx)), int(round(p1[1] + ny))],
+    ], dtype=np.int32)
+    cv2.fillConvexPoly(canvas, pts, 255)
+
+
+def _build_digit_six(
+    caps: Dict[str, np.ndarray],
+    metrics: Dict[str, float],
+    work_size: int,
+    num_w: float,
+) -> np.ndarray:
+    """Собирает классическую цифру '6' из донорского овала O/О и плавной верхней дуги с каплей."""
+    cap_top = int(metrics["cap_top"])
+    baseline = int(metrics["baseline"])
+    cap_h = int(metrics["cap_h"])
+    stem_w = float(metrics["stem_w"])
+    thin_w = float(metrics["thin_w"])
+    sw = max(6.0, stem_w * 0.90)
+    tw = max(3.0, thin_w)
+    over = cap_h * 0.02
+    cx = work_size // 2
+    canvas = np.zeros((work_size, work_size), dtype=np.uint8)
+
+    bowl_h = cap_h * 0.56
+    bowl = _make_donor_ring(caps, metrics, num_w * 0.98, bowl_h, stem_ratio=0.88)
+    bw, bh = bowl.shape[1], bowl.shape[0]
+    bx = cx - bw / 2.0
+    place_on_canvas(canvas, bowl, bx, baseline + over)
+
+    left_cx = bx + sw * 0.42
+    top_y = cap_top - over
+    tip_x = bx + bw * 0.84
+    tip_y = top_y + cap_h * 0.14
+    _stroke_broad_nib_bezier(
+        canvas,
+        (left_cx, baseline - bh * 0.48),
+        (left_cx - sw * 0.14, top_y + cap_h * 0.06),
+        (cx - bw * 0.04, top_y + tw * 0.25),
+        (tip_x, tip_y),
+        rx=sw * 0.46,
+        ry=tw * 0.46,
+        taper_end=0.92,
+    )
+    cv2.circle(
+        canvas,
+        (int(round(tip_x - sw * 0.06)), int(round(tip_y + sw * 0.04))),
+        max(3, int(round(sw * 0.40))),
+        255,
+        -1,
+    )
+    return canvas
+
+
+def _build_donor_s_curve(
+    canvas: np.ndarray,
+    cx: float,
+    y_top: float,
+    y_bot: float,
+    width: float,
+    sw: float,
+    tw: float,
+) -> None:
+    """Гладкая антиквенная S-кривая (резерв для '$' и основа для '§')."""
+    h = y_bot - y_top
+    lx = cx - width * 0.44
+    rx = cx + width * 0.44
+    mid_y = y_top + h * 0.48
+    _stroke_broad_nib_bezier(
+        canvas,
+        (rx - sw * 0.10, y_top + h * 0.17),
+        (rx - sw * 0.08, y_top + tw * 0.10),
+        (lx + sw * 0.08, y_top + tw * 0.10),
+        (lx + sw * 0.08, y_top + h * 0.26),
+        rx=sw * 0.46, ry=tw * 0.46,
+    )
+    _stroke_broad_nib_bezier(
+        canvas,
+        (lx + sw * 0.08, y_top + h * 0.26),
+        (lx + sw * 0.08, mid_y - h * 0.06),
+        (rx - sw * 0.04, mid_y + h * 0.06),
+        (rx - sw * 0.04, y_bot - h * 0.26),
+        rx=sw * 0.48, ry=tw * 0.44,
+    )
+    _stroke_broad_nib_bezier(
+        canvas,
+        (rx - sw * 0.04, y_bot - h * 0.26),
+        (rx - sw * 0.04, y_bot - tw * 0.10),
+        (lx + sw * 0.04, y_bot - tw * 0.10),
+        (lx + sw * 0.04, y_bot - h * 0.17),
+        rx=sw * 0.46, ry=tw * 0.46,
+    )
+    cv2.circle(canvas, (int(round(rx - sw * 0.14)), int(round(y_top + h * 0.18))), max(2, int(round(sw * 0.34))), 255, -1)
+    cv2.circle(canvas, (int(round(lx + sw * 0.10)), int(round(y_bot - h * 0.18))), max(2, int(round(sw * 0.34))), 255, -1)
+
+
+def generate_digits(
+    caps: Dict[str, np.ndarray],
+    prims: Dict[str, np.ndarray],
+    metrics: Dict[str, float],
+    work_size: int,
+    out_size: int,
+    blur_radius: int,
+    smooth: bool,
+) -> Dict[str, np.ndarray]:
+    """Генерирует цифры 0–9 (lining figures на высоту cap_h) методом донорской сборки."""
+    cap_top = int(metrics["cap_top"])
+    baseline = int(metrics["baseline"])
+    cap_h = int(metrics["cap_h"])
+    stem_w = float(metrics["stem_w"])
+    thin_w = float(metrics["thin_w"])
+    shaft = prims["shaft"]
+
+    sw = max(6.0, stem_w * 0.90)
+    tw = max(3.0, thin_w)
+    over = cap_h * 0.02
+    cx = work_size // 2
+
+    # Единая гармоничная табличная ширина цифр, адаптированная к пропорциям O/О
+    o_src = _get_cap(caps, "O")
+    if o_src is not None:
+        o_crop = extract_crop(o_src, cap_top, baseline)
+        o_aspect = o_crop.shape[1] / float(max(1, o_crop.shape[0]))
+        num_w = cap_h * max(0.56, min(0.72, o_aspect * 0.72))
+    else:
+        num_w = cap_h * 0.62
+
+    out: Dict[str, np.ndarray] = {}
+    six_cache: Optional[np.ndarray] = None
+
+    for ch in DIGITS:
+        canvas = np.zeros((work_size, work_size), dtype=np.uint8)
+
+        if ch == "0":
+            ring = _make_donor_ring(caps, metrics, num_w * 1.00, cap_h + over * 2.0, stem_ratio=0.92)
+            place_on_canvas(canvas, ring, cx - ring.shape[1] / 2.0, baseline + over)
+
+        elif ch == "1":
+            stem_cx = cx + sw * 0.14
+            _draw_textured_stem(
+                canvas, shaft, stem_cx, cap_top, baseline, sw * 1.02, tw,
+                top_left_serif=0.0, top_right_serif=0.0,
+                bot_left_serif=0.58, bot_right_serif=0.58,
+            )
+            # Классический скошенный верхний флаг единицы
+            _stroke_broad_nib_bezier(
+                canvas,
+                (stem_cx + sw * 0.12, cap_top + tw * 0.35),
+                (stem_cx - sw * 0.32, cap_top + cap_h * 0.08),
+                (stem_cx - sw * 0.90, cap_top + cap_h * 0.16),
+                (stem_cx - sw * 1.38, cap_top + cap_h * 0.20),
+                rx=sw * 0.36,
+                ry=tw * 0.44,
+                taper_end=0.70,
+                steps=64,
+            )
+
+        elif ch == "2":
+            lx = cx - num_w * 0.48
+            rx = cx + num_w * 0.48
+            top_y = cap_top - over
+            # Верхняя дуга с каплей слева
+            tip_x = lx + sw * 0.36
+            tip_y = top_y + cap_h * 0.21
+            _stroke_broad_nib_bezier(
+                canvas,
+                (tip_x, tip_y),
+                (lx + num_w * 0.06, top_y + tw * 0.15),
+                (rx - num_w * 0.06, top_y + tw * 0.05),
+                (rx - sw * 0.28, top_y + cap_h * 0.26),
+                rx=sw * 0.47,
+                ry=tw * 0.45,
+            )
+            cv2.circle(canvas, (int(round(tip_x + sw * 0.06)), int(round(tip_y + sw * 0.04))), max(3, int(round(sw * 0.40))), 255, -1)
+            # Плавный диагональный спуск к основанию
+            _stroke_broad_nib_bezier(
+                canvas,
+                (rx - sw * 0.28, top_y + cap_h * 0.26),
+                (rx - sw * 0.22, top_y + cap_h * 0.56),
+                (lx + num_w * 0.24, baseline - cap_h * 0.24),
+                (lx + sw * 0.10, baseline - tw * 0.40),
+                rx=sw * 0.48,
+                ry=tw * 0.46,
+            )
+            # Устойчивая нижняя база с небольшим взлётом справа
+            bar_h = max(4.0, sw * 0.58)
+            _draw_serif_rect(canvas, lx - sw * 0.06, rx + sw * 0.02, baseline - bar_h, baseline)
+            pts = np.array([
+                [int(round(rx - sw * 0.28)), int(round(baseline - bar_h))],
+                [int(round(rx + sw * 0.08)), int(round(baseline - cap_h * 0.19))],
+                [int(round(rx + sw * 0.14)), int(round(baseline - bar_h * 0.5))],
+                [int(round(rx + sw * 0.02)), int(round(baseline))],
+            ], dtype=np.int32)
+            cv2.fillConvexPoly(canvas, pts, 255)
+
+        elif ch == "3":
+            lx = cx - num_w * 0.48
+            rx = cx + num_w * 0.48
+            top_y = cap_top - over
+            mid_y = cap_top + cap_h * 0.45
+            # Верхний полуовал
+            top_tip_x = lx + sw * 0.36
+            top_tip_y = top_y + cap_h * 0.18
+            _stroke_broad_nib_bezier(
+                canvas,
+                (top_tip_x, top_tip_y),
+                (lx + num_w * 0.12, top_y + tw * 0.10),
+                (rx - num_w * 0.10, top_y + tw * 0.10),
+                (rx - sw * 0.44, top_y + cap_h * 0.23),
+                rx=sw * 0.44,
+                ry=tw * 0.44,
+            )
+            _stroke_broad_nib_bezier(
+                canvas,
+                (rx - sw * 0.44, top_y + cap_h * 0.23),
+                (rx - sw * 0.42, mid_y - cap_h * 0.06),
+                (cx + num_w * 0.06, mid_y + tw * 0.02),
+                (cx - num_w * 0.12, mid_y),
+                rx=sw * 0.44,
+                ry=tw * 0.42,
+            )
+            cv2.circle(canvas, (int(round(top_tip_x + sw * 0.05)), int(round(top_tip_y + sw * 0.04))), max(3, int(round(sw * 0.35))), 255, -1)
+            # Нижний более широкий полуовал
+            bot_tip_x = lx + sw * 0.34
+            bot_tip_y = baseline - cap_h * 0.18
+            _stroke_broad_nib_bezier(
+                canvas,
+                (cx - num_w * 0.12, mid_y),
+                (rx - sw * 0.02, mid_y - tw * 0.04),
+                (rx + sw * 0.02, baseline + over - cap_h * 0.24),
+                (rx - sw * 0.22, baseline + over - cap_h * 0.16),
+                rx=sw * 0.48,
+                ry=tw * 0.44,
+            )
+            _stroke_broad_nib_bezier(
+                canvas,
+                (rx - sw * 0.22, baseline + over - cap_h * 0.16),
+                (rx - num_w * 0.22, baseline + over - tw * 0.05),
+                (lx + num_w * 0.12, baseline + over - tw * 0.06),
+                (bot_tip_x, bot_tip_y),
+                rx=sw * 0.44,
+                ry=tw * 0.46,
+            )
+            cv2.circle(canvas, (int(round(bot_tip_x + sw * 0.06)), int(round(bot_tip_y - sw * 0.04))), max(3, int(round(sw * 0.39))), 255, -1)
+
+        elif ch == "4":
+            lx = cx - num_w * 0.52
+            rx = cx + num_w * 0.52
+            stem_cx = cx + num_w * 0.18
+            cross_y = baseline - cap_h * 0.28
+            _draw_textured_stem(
+                canvas, shaft, stem_cx, cap_top, baseline, sw * 0.96, tw,
+                top_left_serif=0.0, top_right_serif=0.0,
+                bot_left_serif=0.42, bot_right_serif=0.42,
+            )
+            # Диагональное плечо сверху вниз-влево
+            _draw_textured_diag_bar(
+                canvas,
+                (stem_cx + sw * 0.04, cap_top + tw * 0.35),
+                (lx + sw * 0.14, cross_y + tw * 0.04),
+                max(4.0, tw * 1.15),
+            )
+            # Горизонтальная перекладина (донор H/Н), точно по центру cross_y
+            bar = _make_donor_bar(prims, (rx - lx) * 1.02, max(4.0, sw * 0.54), stem_w)
+            place_on_canvas(canvas, bar, lx, cross_y - bar.shape[0] * 0.5, align_bottom=False)
+            # Лёгкая верхняя острая шапка на соединении
+            top_pts = np.array([
+                [int(round(stem_cx - sw * 0.46)), int(round(cap_top))],
+                [int(round(stem_cx + sw * 0.48)), int(round(cap_top))],
+                [int(round(stem_cx - sw * 0.46)), int(round(cap_top + cap_h * 0.16))],
+            ], dtype=np.int32)
+            cv2.fillConvexPoly(canvas, top_pts, 255)
+
+        elif ch == "5":
+            lx = cx - num_w * 0.48
+            rx = cx + num_w * 0.48
+            bar_h = max(4.0, sw * 0.56)
+            # Верхняя полка с мягким правым взлётом
+            _draw_serif_rect(canvas, lx + sw * 0.16, rx - sw * 0.10, cap_top, cap_top + bar_h)
+            pts_flag = np.array([
+                [int(round(rx - sw * 0.24)), int(round(cap_top + bar_h))],
+                [int(round(rx - sw * 0.06)), int(round(cap_top - over * 0.6))],
+                [int(round(rx + sw * 0.00)), int(round(cap_top + bar_h * 0.65))],
+            ], dtype=np.int32)
+            cv2.fillConvexPoly(canvas, pts_flag, 255)
+            # Короткая левая стойка до талии
+            waist_y = cap_top + cap_h * 0.42
+            _draw_textured_diag_bar(
+                canvas,
+                (lx + sw * 0.24, cap_top + bar_h * 0.5),
+                (lx + sw * 0.18, waist_y + tw * 0.18),
+                max(4.5, tw * 1.26),
+            )
+            # Нижний округлый полуовал с каплей
+            tip_x = lx + sw * 0.30
+            tip_y = baseline - cap_h * 0.18
+            _stroke_broad_nib_bezier(
+                canvas,
+                (lx + sw * 0.14, waist_y),
+                (cx + num_w * 0.26, waist_y - cap_h * 0.12),
+                (rx + sw * 0.04, baseline - cap_h * 0.44),
+                (rx - sw * 0.18, baseline - cap_h * 0.20),
+                rx=sw * 0.48,
+                ry=tw * 0.44,
+            )
+            _stroke_broad_nib_bezier(
+                canvas,
+                (rx - sw * 0.18, baseline - cap_h * 0.20),
+                (rx - num_w * 0.22, baseline + over - tw * 0.05),
+                (lx + num_w * 0.12, baseline + over - tw * 0.06),
+                (tip_x, tip_y),
+                rx=sw * 0.44,
+                ry=tw * 0.46,
+            )
+            cv2.circle(canvas, (int(round(tip_x + sw * 0.06)), int(round(tip_y - sw * 0.04))), max(3, int(round(sw * 0.40))), 255, -1)
+
+        elif ch == "6":
+            six_cache = _build_digit_six(caps, metrics, work_size, num_w)
+            canvas = six_cache.copy()
+
+        elif ch == "7":
+            lx = cx - num_w * 0.50
+            rx = cx + num_w * 0.50
+            bar_h = max(4.0, sw * 0.60)
+            _draw_serif_rect(canvas, lx - sw * 0.04, rx + sw * 0.04, cap_top, cap_top + bar_h)
+            # Левая нисходящая засечка-клювик
+            beak = np.array([
+                [int(round(lx - sw * 0.08)), int(round(cap_top + bar_h * 0.5))],
+                [int(round(lx - sw * 0.04)), int(round(cap_top))],
+                [int(round(lx + sw * 0.28)), int(round(cap_top + bar_h))],
+                [int(round(lx - sw * 0.06)), int(round(cap_top + cap_h * 0.19))],
+            ], dtype=np.int32)
+            cv2.fillConvexPoly(canvas, beak, 255)
+            # Плавный диагональный ствол вниз-влево
+            _stroke_broad_nib_bezier(
+                canvas,
+                (rx - sw * 0.14, cap_top + bar_h * 0.60),
+                (rx - num_w * 0.34, cap_top + cap_h * 0.36),
+                (cx - num_w * 0.18, baseline - cap_h * 0.28),
+                (cx - num_w * 0.16, baseline - tw * 0.20),
+                rx=sw * 0.48,
+                ry=tw * 0.44,
+                taper_end=0.88,
+            )
+
+        elif ch == "8":
+            bot_h = cap_h * 0.545
+            top_h = cap_h * 0.515
+            bot_ring = _make_donor_ring(caps, metrics, num_w * 1.02, bot_h, stem_ratio=0.84)
+            top_ring = _make_donor_ring(caps, metrics, num_w * 0.87, top_h, stem_ratio=0.84)
+            place_on_canvas(canvas, bot_ring, cx - bot_ring.shape[1] / 2.0, baseline + over)
+            # Перекрываем кольца примерно на толщину тонкого горизонтального штриха -> цельная талия
+            waist_y = cap_top - over + top_ring.shape[0]
+            place_on_canvas(canvas, top_ring, cx - top_ring.shape[1] / 2.0, waist_y)
+
+        elif ch == "9":
+            if six_cache is None:
+                six_cache = _build_digit_six(caps, metrics, work_size, num_w)
+            rot = cv2.rotate(six_cache, cv2.ROTATE_180)
+            rot_trim = trim_mask(rot)
+            # Центрируем точно по оптическому коридору [cap_top - over, baseline + over]
+            target_h = int(round(cap_h + over * 2.0))
+            if rot_trim.shape[0] != target_h:
+                rot_trim = cv2.resize(
+                    rot_trim,
+                    (max(6, int(round(rot_trim.shape[1] * (target_h / float(max(1, rot_trim.shape[0])))))), target_h),
+                    interpolation=cv2.INTER_AREA if rot_trim.shape[0] > target_h else cv2.INTER_CUBIC,
+                )
+                _, rot_trim = cv2.threshold(rot_trim, 127, 255, cv2.THRESH_BINARY)
+            place_on_canvas(canvas, rot_trim, cx - rot_trim.shape[1] / 2.0, baseline + over)
+
+        out[ch] = finalize_glyph(canvas, work_size, out_size, blur_radius, smooth)
+
+    return out
+
+
+def generate_punctuation(
+    caps: Dict[str, np.ndarray],
+    prims: Dict[str, np.ndarray],
+    metrics: Dict[str, float],
+    work_size: int,
+    out_size: int,
+    blur_radius: int,
+    smooth: bool,
+) -> Dict[str, np.ndarray]:
+    """Генерирует 42 знака препинания и типографских символа методом донорской сборки."""
+    cap_top = int(metrics["cap_top"])
+    baseline = int(metrics["baseline"])
+    cap_h = int(metrics["cap_h"])
+    x_height = int(metrics["x_height"])
+    x_top = int(metrics["x_top"])
+    desc_bot = int(metrics["desc_bot"])
+    stem_w = float(metrics["stem_w"])
+    thin_w = float(metrics["thin_w"])
+    shaft = prims["shaft"]
+    bowl_o = prims["bowl_o"]
+
+    sw = max(6.0, stem_w * 0.90)
+    tw = max(3.0, thin_w)
+    desc_h = max(16.0, float(desc_bot - baseline))
+    mid_y = baseline - x_height * 0.48
+    cx = work_size // 2
+
+    dot_main = make_ellipse_dot(stem_w * 1.12)
+    dot_sm = make_ellipse_dot(stem_w * 0.88)
+    comma_std = _make_comma_shape(sw, tw, desc_h * 0.78, flipped=False)
+    comma_up = _make_comma_shape(sw, tw, desc_h * 0.78, flipped=True)
+    quote_drop = _make_comma_shape(sw * 0.84, tw * 0.86, cap_h * 0.25, flipped=False)
+    quote_up = _make_comma_shape(sw * 0.84, tw * 0.86, cap_h * 0.25, flipped=True)
+
+    def _draw_chevron_pair(target: np.ndarray, direction: float) -> None:
+        # direction = -1 для «, +1 для »
+        ch_h = x_height * 0.62
+        arm_dx = ch_h * 0.43
+        gap = max(sw * 1.20, ch_h * 0.42)
+        y1 = mid_y - ch_h * 0.5
+        y2 = mid_y + ch_h * 0.5
+        thick = max(3.0, tw * 1.04)
+        for shift in (-gap * 0.5, gap * 0.5):
+            tip_x = cx + shift + direction * arm_dx * 0.5
+            back_x = cx + shift - direction * arm_dx * 0.5
+            _draw_textured_diag_bar(target, (back_x, y1), (tip_x, mid_y), thick)
+            _draw_textured_diag_bar(target, (tip_x, mid_y), (back_x, y2), thick)
+
+    def _build_paren_left(target: np.ndarray) -> None:
+        y1 = cap_top - cap_h * 0.02
+        y2 = baseline + desc_h * 0.38
+        ym = (y1 + y2) * 0.5
+        px_out = cx - cap_h * 0.14
+        px_in = cx + cap_h * 0.14
+        _stroke_broad_nib_bezier(
+            target,
+            (px_in, y1),
+            (px_out - sw * 0.20, y1 + (ym - y1) * 0.35),
+            (px_out - sw * 0.20, ym),
+            (px_out, ym),
+            rx=sw * 0.44, ry=tw * 0.38, taper_end=1.0,
+        )
+        _stroke_broad_nib_bezier(
+            target,
+            (px_out, ym),
+            (px_out - sw * 0.20, ym),
+            (px_out - sw * 0.20, y2 - (y2 - ym) * 0.35),
+            (px_in, y2),
+            rx=sw * 0.44, ry=tw * 0.38, taper_end=0.45,
+        )
+
+    def _build_brace_left(target: np.ndarray) -> None:
+        y1 = cap_top - cap_h * 0.02
+        y2 = baseline + desc_h * 0.38
+        ym = (y1 + y2) * 0.5
+        x_in = cx + cap_h * 0.15
+        x_mid = cx + cap_h * 0.01
+        x_tip = cx - cap_h * 0.16
+        # Верхняя половина
+        _stroke_broad_nib_bezier(
+            target,
+            (x_in, y1),
+            (x_mid - sw * 0.10, y1),
+            (x_mid, y1 + (ym - y1) * 0.22),
+            (x_mid, y1 + (ym - y1) * 0.54),
+            rx=sw * 0.38, ry=tw * 0.38,
+        )
+        _stroke_broad_nib_bezier(
+            target,
+            (x_mid, y1 + (ym - y1) * 0.54),
+            (x_mid, ym - (ym - y1) * 0.16),
+            (x_mid - sw * 0.15, ym),
+            (x_tip, ym),
+            rx=sw * 0.38, ry=tw * 0.36, taper_end=0.72,
+        )
+        # Нижняя половина
+        _stroke_broad_nib_bezier(
+            target,
+            (x_tip, ym),
+            (x_mid - sw * 0.15, ym),
+            (x_mid, ym + (y2 - ym) * 0.16),
+            (x_mid, ym + (y2 - ym) * 0.46),
+            rx=sw * 0.38, ry=tw * 0.36,
+        )
+        _stroke_broad_nib_bezier(
+            target,
+            (x_mid, ym + (y2 - ym) * 0.46),
+            (x_mid, y2 - (y2 - ym) * 0.22),
+            (x_mid - sw * 0.10, y2),
+            (x_in, y2),
+            rx=sw * 0.38, ry=tw * 0.38, taper_end=0.80,
+        )
+
+    out: Dict[str, np.ndarray] = {}
+
+    for ch in PUNCT_CHARS:
+        canvas = np.zeros((work_size, work_size), dtype=np.uint8)
+
+        if ch == ".":
+            place_on_canvas(canvas, dot_main, cx - dot_main.shape[1] / 2.0, baseline + max(1, int(round(stem_w * 0.08))))
+
+        elif ch == ",":
+            place_on_canvas(canvas, comma_std, cx - comma_std.shape[1] / 2.0, baseline + comma_std.shape[0] * 0.58)
+
+        elif ch == ":":
+            place_on_canvas(canvas, dot_main, cx - dot_main.shape[1] / 2.0, baseline + max(1, int(round(stem_w * 0.06))))
+            place_on_canvas(canvas, dot_main, cx - dot_main.shape[1] / 2.0, baseline - x_height * 0.80 + dot_main.shape[0] * 0.5)
+
+        elif ch == ";":
+            place_on_canvas(canvas, dot_main, cx - dot_main.shape[1] / 2.0, baseline - x_height * 0.80 + dot_main.shape[0] * 0.5)
+            place_on_canvas(canvas, comma_std, cx - comma_std.shape[1] / 2.0, baseline + comma_std.shape[0] * 0.58)
+
+        elif ch == "!":
+            place_on_canvas(canvas, dot_main, cx - dot_main.shape[1] / 2.0, baseline + max(1, int(round(stem_w * 0.06))))
+            top_w = sw * 0.58
+            bot_w = max(2.5, tw * 0.42)
+            stem_bot = baseline - dot_main.shape[0] - max(6.0, sw * 0.60)
+            pts = np.array([
+                [int(round(cx - top_w)), int(round(cap_top))],
+                [int(round(cx + top_w)), int(round(cap_top))],
+                [int(round(cx + bot_w)), int(round(stem_bot))],
+                [int(round(cx - bot_w)), int(round(stem_bot))],
+            ], dtype=np.int32)
+            cv2.fillConvexPoly(canvas, pts, 255)
+            cv2.ellipse(canvas, (cx, int(round(cap_top + top_w * 0.35))), (max(2, int(round(top_w))), max(2, int(round(top_w * 0.45)))), 0, 0, 360, 255, -1)
+
+        elif ch == "?":
+            place_on_canvas(canvas, dot_main, cx - dot_main.shape[1] / 2.0, baseline + max(1, int(round(stem_w * 0.06))))
+            qw = cap_h * 0.48
+            lx = cx - qw * 0.50
+            rx = cx + qw * 0.50
+            top_y = cap_top - cap_h * 0.02
+            stem_bot = baseline - dot_main.shape[0] - max(6.0, sw * 0.60)
+            tip_x = lx + sw * 0.34
+            tip_y = top_y + cap_h * 0.21
+            _stroke_broad_nib_bezier(
+                canvas,
+                (tip_x, tip_y),
+                (lx + qw * 0.04, top_y + tw * 0.12),
+                (rx - qw * 0.02, top_y + tw * 0.04),
+                (rx - sw * 0.22, top_y + cap_h * 0.24),
+                rx=sw * 0.46, ry=tw * 0.45,
+            )
+            _stroke_broad_nib_bezier(
+                canvas,
+                (rx - sw * 0.22, top_y + cap_h * 0.24),
+                (rx - sw * 0.14, top_y + cap_h * 0.48),
+                (cx, top_y + cap_h * 0.50),
+                (cx, stem_bot),
+                rx=sw * 0.44, ry=tw * 0.42, taper_end=0.68,
+            )
+            cv2.circle(canvas, (int(round(tip_x + sw * 0.06)), int(round(tip_y + sw * 0.03))), max(3, int(round(sw * 0.39))), 255, -1)
+
+        elif ch == "-":
+            bar = _make_donor_bar(prims, cap_h * 0.34, max(4.0, tw * 1.12), stem_w)
+            place_on_canvas(canvas, bar, cx - bar.shape[1] / 2.0, mid_y + bar.shape[0] / 2.0)
+
+        elif ch == "–":
+            bar = _make_donor_bar(prims, cap_h * 0.56, max(4.0, tw * 0.98), stem_w)
+            place_on_canvas(canvas, bar, cx - bar.shape[1] / 2.0, mid_y + bar.shape[0] / 2.0)
+
+        elif ch == "—":
+            bar = _make_donor_bar(prims, cap_h * 0.84, max(4.0, tw * 0.96), stem_w)
+            place_on_canvas(canvas, bar, cx - bar.shape[1] / 2.0, mid_y + bar.shape[0] / 2.0)
+
+        elif ch == "_":
+            bar = _make_donor_bar(prims, cap_h * 0.72, max(4.0, tw * 0.98), stem_w)
+            place_on_canvas(canvas, bar, cx - bar.shape[1] / 2.0, baseline + desc_h * 0.44)
+
+        elif ch == "…":
+            gap = max(sw * 0.88, cap_h * 0.14)
+            dw = dot_sm.shape[1]
+            tot_w = dw * 3 + gap * 2
+            x0 = cx - tot_w * 0.5
+            for idx in range(3):
+                place_on_canvas(canvas, dot_sm, x0 + idx * (dw + gap), baseline + max(1, int(round(stem_w * 0.06))))
+
+        elif ch == "'":
+            place_on_canvas(canvas, quote_drop, cx - quote_drop.shape[1] / 2.0, cap_top, align_bottom=False)
+
+        elif ch == '"':
+            # Прямые машинописные сужающиеся кавычки (отличны от типографских “ и ”)
+            tick_h = cap_h * 0.28
+            top_w = max(3.0, sw * 0.36)
+            bot_w = max(1.8, tw * 0.28)
+            gap = max(sw * 1.15, cap_h * 0.14)
+            for sx in (-gap * 0.5, gap * 0.5):
+                tx = cx + sx
+                pts_q = np.array([
+                    [int(round(tx - top_w)), int(round(cap_top))],
+                    [int(round(tx + top_w)), int(round(cap_top))],
+                    [int(round(tx + bot_w)), int(round(cap_top + tick_h))],
+                    [int(round(tx - bot_w)), int(round(cap_top + tick_h))],
+                ], dtype=np.int32)
+                cv2.fillConvexPoly(canvas, pts_q, 255)
+
+        elif ch == "“":
+            gap = max(4.0, quote_up.shape[1] * 0.46)
+            tot_w = quote_up.shape[1] * 2 + gap
+            x0 = cx - tot_w * 0.5
+            place_on_canvas(canvas, quote_up, x0, cap_top, align_bottom=False)
+            place_on_canvas(canvas, quote_up, x0 + quote_up.shape[1] + gap, cap_top, align_bottom=False)
+
+        elif ch == "”":
+            gap = max(4.0, quote_drop.shape[1] * 0.46)
+            tot_w = quote_drop.shape[1] * 2 + gap
+            x0 = cx - tot_w * 0.5
+            place_on_canvas(canvas, quote_drop, x0, cap_top, align_bottom=False)
+            place_on_canvas(canvas, quote_drop, x0 + quote_drop.shape[1] + gap, cap_top, align_bottom=False)
+
+        elif ch == "„":
+            gap = max(4.0, quote_drop.shape[1] * 0.46)
+            tot_w = quote_drop.shape[1] * 2 + gap
+            x0 = cx - tot_w * 0.5
+            y_b = baseline + quote_drop.shape[0] * 0.42
+            place_on_canvas(canvas, quote_drop, x0, y_b)
+            place_on_canvas(canvas, quote_drop, x0 + quote_drop.shape[1] + gap, y_b)
+
+        elif ch == "«":
+            _draw_chevron_pair(canvas, direction=-1.0)
+
+        elif ch == "»":
+            _draw_chevron_pair(canvas, direction=1.0)
+
+        elif ch == "(":
+            _build_paren_left(canvas)
+
+        elif ch == ")":
+            tmp = np.zeros_like(canvas)
+            _build_paren_left(tmp)
+            canvas = cv2.flip(tmp, 1)
+
+        elif ch == "[":
+            y1 = cap_top - cap_h * 0.02
+            y2 = baseline + desc_h * 0.38
+            stem_cx = cx - cap_h * 0.08
+            arm_w = cap_h * 0.22
+            _draw_textured_stem(canvas, shaft, stem_cx, y1, y2, sw * 0.78, tw)
+            bar_h = max(3.0, tw * 0.96)
+            _draw_serif_rect(canvas, stem_cx - sw * 0.36, stem_cx + arm_w, y1, y1 + bar_h)
+            _draw_serif_rect(canvas, stem_cx - sw * 0.36, stem_cx + arm_w, y2 - bar_h, y2)
+
+        elif ch == "]":
+            y1 = cap_top - cap_h * 0.02
+            y2 = baseline + desc_h * 0.38
+            stem_cx = cx + cap_h * 0.08
+            arm_w = cap_h * 0.22
+            _draw_textured_stem(canvas, shaft, stem_cx, y1, y2, sw * 0.78, tw)
+            bar_h = max(3.0, tw * 0.96)
+            _draw_serif_rect(canvas, stem_cx - arm_w, stem_cx + sw * 0.36, y1, y1 + bar_h)
+            _draw_serif_rect(canvas, stem_cx - arm_w, stem_cx + sw * 0.36, y2 - bar_h, y2)
+
+        elif ch == "{":
+            _build_brace_left(canvas)
+
+        elif ch == "}":
+            tmp = np.zeros_like(canvas)
+            _build_brace_left(tmp)
+            canvas = cv2.flip(tmp, 1)
+
+        elif ch == "/":
+            y1 = cap_top - cap_h * 0.02
+            y2 = baseline + desc_h * 0.28
+            dx = cap_h * 0.24
+            _draw_textured_diag_bar(canvas, (cx + dx, y1), (cx - dx, y2), max(4.0, sw * 0.62))
+
+        elif ch == "\\":
+            y1 = cap_top - cap_h * 0.02
+            y2 = baseline + desc_h * 0.28
+            dx = cap_h * 0.24
+            _draw_textured_diag_bar(canvas, (cx - dx, y1), (cx + dx, y2), max(4.0, sw * 0.62))
+
+        elif ch == "|":
+            y1 = cap_top - cap_h * 0.02
+            y2 = baseline + desc_h * 0.34
+            _draw_textured_stem(canvas, shaft, cx, y1, y2, sw * 0.72, tw)
+
+        elif ch == "+":
+            span = cap_h * 0.56
+            bar = _make_donor_bar(prims, span, max(4.0, tw * 1.15), stem_w)
+            place_on_canvas(canvas, bar, cx - bar.shape[1] / 2.0, mid_y + bar.shape[0] / 2.0)
+            _draw_textured_stem(canvas, shaft, cx, mid_y - span * 0.5, mid_y + span * 0.5, max(4.0, tw * 1.15), tw)
+
+        elif ch == "=":
+            span = cap_h * 0.54
+            bar_h = max(4.0, tw * 1.04)
+            bar = _make_donor_bar(prims, span, bar_h, stem_w)
+            off_y = max(bar_h * 1.18, x_height * 0.16)
+            place_on_canvas(canvas, bar, cx - bar.shape[1] / 2.0, mid_y - off_y + bar.shape[0] / 2.0)
+            place_on_canvas(canvas, bar, cx - bar.shape[1] / 2.0, mid_y + off_y + bar.shape[0] / 2.0)
+
+        elif ch == "×":
+            x_src = _get_cap(caps, "X")
+            if x_src is not None:
+                xc = extract_crop(x_src, cap_top, baseline)
+                xh = max(16, int(round(x_height * 0.74)))
+                xw = max(16, int(round(xc.shape[1] * (xh / float(max(1, xc.shape[0]))))))
+                xp = resize_and_compensate(xc, xw, xh, stem_w, 0.88)
+                place_on_canvas(canvas, xp, cx - xp.shape[1] / 2.0, mid_y + xp.shape[0] / 2.0)
+            else:
+                d = x_height * 0.34
+                _draw_textured_diag_bar(canvas, (cx - d, mid_y - d), (cx + d, mid_y + d), max(4.0, tw * 1.12))
+                _draw_textured_diag_bar(canvas, (cx + d, mid_y - d), (cx - d, mid_y + d), max(4.0, tw * 1.12))
+
+        elif ch == "*":
+            acy = cap_top + cap_h * 0.24
+            r_out = cap_h * 0.21
+            for k in range(5):
+                ang = -np.pi * 0.5 + (2.0 * np.pi * k) / 5.0
+                px = cx + r_out * np.cos(ang)
+                py = acy + r_out * np.sin(ang)
+                _draw_textured_diag_bar(canvas, (cx, acy), (px, py), max(2.5, tw * 0.72))
+                cv2.circle(canvas, (int(round(px)), int(round(py))), max(2, int(round(sw * 0.22))), 255, -1)
+
+        elif ch == "$":
+            # Строго латинская S (не кириллическая С!)
+            s_src = caps.get("S")
+            if s_src is not None:
+                sc = extract_crop(s_src, cap_top, baseline)
+                sh = int(round(cap_h * 0.94))
+                sw_s = max(14, int(round(sc.shape[1] * (sh / float(max(1, sc.shape[0]))) * 0.94)))
+                sp = resize_and_compensate(sc, sw_s, sh, stem_w, 0.90)
+                place_on_canvas(canvas, sp, cx - sp.shape[1] / 2.0, baseline - cap_h * 0.03)
+            else:
+                _build_donor_s_curve(canvas, cx, cap_top + cap_h * 0.03, baseline - cap_h * 0.03, cap_h * 0.56, sw * 0.90, tw)
+            _draw_textured_stem(
+                canvas, shaft, cx,
+                cap_top - cap_h * 0.11, baseline + cap_h * 0.11,
+                max(4.0, tw * 1.05), tw,
+            )
+
+        elif ch == "%":
+            y1 = cap_top + cap_h * 0.02
+            y2 = baseline - cap_h * 0.02
+            _draw_textured_diag_bar(canvas, (cx + cap_h * 0.26, y1), (cx - cap_h * 0.26, y2), max(4.0, tw * 1.15))
+            ring_sz = cap_h * 0.34
+            ring = _make_donor_ring(caps, metrics, ring_sz * 0.94, ring_sz, stem_ratio=0.78)
+            place_on_canvas(canvas, ring, cx - cap_h * 0.38, y1 + ring.shape[0], align_bottom=True)
+            place_on_canvas(canvas, ring, cx + cap_h * 0.38 - ring.shape[1], y2, align_bottom=True)
+
+        elif ch == "#":
+            h_top = cap_top + cap_h * 0.08
+            h_bot = baseline - cap_h * 0.04
+            dx_tilt = cap_h * 0.09
+            col_gap = cap_h * 0.23
+            for sx in (-col_gap * 0.5, col_gap * 0.5):
+                _draw_textured_diag_bar(canvas, (cx + sx + dx_tilt, h_top), (cx + sx - dx_tilt, h_bot), max(4.0, sw * 0.58))
+            bar_w = cap_h * 0.66
+            bar_h = max(4.0, tw * 1.02)
+            row_gap = (h_bot - h_top) * 0.32
+            ym = (h_top + h_bot) * 0.5
+            bar = _make_donor_bar(prims, bar_w, bar_h, stem_w)
+            place_on_canvas(canvas, bar, cx - bar.shape[1] / 2.0, ym - row_gap * 0.5 + bar.shape[0] / 2.0)
+            place_on_canvas(canvas, bar, cx - bar.shape[1] / 2.0, ym + row_gap * 0.5 + bar.shape[0] / 2.0)
+
+        elif ch == "@":
+            # Внешняя дуга вокруг миниатюрной строчной 'a' из донорского bowl_o
+            ac_y = baseline - x_height * 0.58
+            r_out = cap_h * 0.46
+            # Овал внутри
+            a_h = cap_h * 0.42
+            a_w = a_h * 0.78
+            a_ring = _make_donor_ring(caps, metrics, a_w, a_h, stem_ratio=0.78)
+            ax0 = cx - a_ring.shape[1] * 0.54
+            ay_b = ac_y + a_ring.shape[0] * 0.46
+            place_on_canvas(canvas, a_ring, ax0, ay_b)
+            stem_x = ax0 + a_ring.shape[1] - max(2.0, tw * 0.34)
+            _draw_textured_stem(
+                canvas, shaft, stem_x,
+                ay_b - a_ring.shape[0], ay_b,
+                max(4.0, tw * 1.02), tw * 0.8,
+            )
+            # Внешнее незамкнутое кольцо
+            steps = 120
+            start_ang = 0.60
+            end_ang = 2.0 * np.pi - 0.14
+            for i in range(steps + 1):
+                ang = start_ang + (end_ang - start_ang) * (i / float(steps))
+                px = cx + r_out * np.cos(ang)
+                py = ac_y + r_out * np.sin(ang)
+                cv2.ellipse(
+                    canvas,
+                    (int(round(px)), int(round(py))),
+                    (max(2, int(round(tw * 0.48))), max(2, int(round(tw * 0.44)))),
+                    0, 0, 360, 255, -1,
+                )
+            # Перемычка справа между стволом 'a' и внешней спиралью
+            _stroke_broad_nib_bezier(
+                canvas,
+                (stem_x, ay_b - tw * 0.35),
+                (stem_x + sw * 0.24, ay_b + tw * 0.62),
+                (cx + r_out * 0.86, ay_b + tw * 0.35),
+                (cx + r_out * np.cos(-0.14), ac_y + r_out * np.sin(-0.14)),
+                rx=max(2.0, tw * 0.46), ry=max(2.0, tw * 0.42),
+            )
+
+        elif ch == "&":
+            # Классический антиквенный амперсанд (две петли и плавный правый хвост)
+            top_y = cap_top - cap_h * 0.01
+            mid_amp = cap_top + cap_h * 0.44
+            lx = cx - cap_h * 0.34
+            rx = cx + cap_h * 0.34
+            # Верхняя петля
+            _stroke_broad_nib_bezier(
+                canvas,
+                (cx - cap_h * 0.02, mid_amp),
+                (cx + cap_h * 0.14, top_y + cap_h * 0.16),
+                (cx + cap_h * 0.02, top_y),
+                (cx - cap_h * 0.12, top_y + tw * 0.3),
+                rx=sw * 0.38, ry=tw * 0.40,
+            )
+            _stroke_broad_nib_bezier(
+                canvas,
+                (cx - cap_h * 0.12, top_y + tw * 0.3),
+                (cx - cap_h * 0.26, top_y + cap_h * 0.06),
+                (cx - cap_h * 0.24, mid_amp - cap_h * 0.06),
+                (rx - cap_h * 0.02, baseline - tw * 0.35),
+                rx=sw * 0.48, ry=tw * 0.42,
+            )
+            # Нижнее пузо и выход к правому верхнему плечу
+            _stroke_broad_nib_bezier(
+                canvas,
+                (cx - cap_h * 0.02, mid_amp),
+                (lx - sw * 0.10, mid_amp + cap_h * 0.16),
+                (lx - sw * 0.08, baseline + cap_h * 0.02),
+                (cx - cap_h * 0.02, baseline + cap_h * 0.01),
+                rx=sw * 0.48, ry=tw * 0.44,
+            )
+            _stroke_broad_nib_bezier(
+                canvas,
+                (cx - cap_h * 0.02, baseline + cap_h * 0.01),
+                (cx + cap_h * 0.16, baseline + cap_h * 0.01),
+                (rx - cap_h * 0.05, mid_amp + cap_h * 0.14),
+                (rx + cap_h * 0.00, mid_amp + cap_h * 0.02),
+                rx=sw * 0.36, ry=tw * 0.40, taper_end=0.80,
+            )
+            _draw_serif_rect(canvas, rx - cap_h * 0.06, rx + cap_h * 0.07, mid_amp - tw * 0.22, mid_amp + tw * 0.48)
+            _draw_serif_rect(canvas, rx - cap_h * 0.10, rx + cap_h * 0.05, baseline - tw * 0.68, baseline)
+
+        elif ch == "№":
+            # Донорская сборка N (или H-независимый каркас из стволов) + надстрочное o + подчёркивание
+            n_h = cap_h
+            n_w = cap_h * 0.56
+            tot_w = cap_h * 0.96
+            n_x0 = cx - tot_w * 0.5
+            n_src = caps.get("N")
+            if n_src is not None:
+                nc = extract_crop(n_src, cap_top, baseline)
+                nw_s = max(16, int(round(nc.shape[1] * (n_h / float(max(1, nc.shape[0]))) * 0.80)))
+                np_img = resize_and_compensate(nc, nw_s, n_h, stem_w, 0.90)
+                place_on_canvas(canvas, np_img, n_x0, baseline)
+                right_start = n_x0 + np_img.shape[1] + max(6.0, sw * 0.42)
+            else:
+                sw_n = max(5.0, sw * 0.76)
+                l_cx = n_x0 + sw_n * 0.65
+                r_cx = n_x0 + n_w - sw_n * 0.65
+                _draw_textured_stem(canvas, shaft, l_cx, cap_top, baseline, sw_n, tw, top_left_serif=0.36, bot_left_serif=0.36, bot_right_serif=0.32)
+                _draw_textured_stem(canvas, shaft, r_cx, cap_top, baseline, sw_n, tw, top_left_serif=0.30, top_right_serif=0.36)
+                _draw_textured_diag_bar(canvas, (l_cx, cap_top + tw * 0.6), (r_cx, baseline - tw * 0.6), max(4.0, sw_n * 0.86))
+                right_start = n_x0 + n_w + max(6.0, sw * 0.42)
+
+            o_h = cap_h * 0.36
+            o_w = cap_h * 0.31
+            ring = _make_donor_ring(caps, metrics, o_w, o_h, stem_ratio=0.78)
+            place_on_canvas(canvas, ring, right_start, cap_top, align_bottom=False)
+            bar_w = max(ring.shape[1] * 0.98, o_w * 0.98)
+            bar_h = max(3.0, tw * 0.90)
+            bar = _make_donor_bar(prims, bar_w, bar_h, stem_w)
+            place_on_canvas(canvas, bar, right_start + (ring.shape[1] - bar.shape[1]) * 0.5, cap_top + o_h + max(6.0, tw * 1.45), align_bottom=False)
+
+        elif ch == "§":
+            y1 = cap_top
+            y2 = baseline + desc_h * 0.16
+            h_tot = y2 - y1
+            sw_s = sw * 0.76
+            _build_donor_s_curve(canvas, cx, y1, y1 + h_tot * 0.64, cap_h * 0.48, sw_s, tw * 0.90)
+            _build_donor_s_curve(canvas, cx, y1 + h_tot * 0.36, y2, cap_h * 0.48, sw_s, tw * 0.90)
+
+        elif ch == "<":
+            ch_h = x_height * 0.64
+            dx = ch_h * 0.52
+            thick = max(3.0, tw * 1.06)
+            _draw_textured_diag_bar(canvas, (cx + dx * 0.5, mid_y - ch_h * 0.5), (cx - dx * 0.5, mid_y), thick)
+            _draw_textured_diag_bar(canvas, (cx - dx * 0.5, mid_y), (cx + dx * 0.5, mid_y + ch_h * 0.5), thick)
+
+        elif ch == ">":
+            ch_h = x_height * 0.64
+            dx = ch_h * 0.52
+            thick = max(3.0, tw * 1.06)
+            _draw_textured_diag_bar(canvas, (cx - dx * 0.5, mid_y - ch_h * 0.5), (cx + dx * 0.5, mid_y), thick)
+            _draw_textured_diag_bar(canvas, (cx + dx * 0.5, mid_y), (cx - dx * 0.5, mid_y + ch_h * 0.5), thick)
+
+        elif ch == "~":
+            w_t = cap_h * 0.56
+            amp = x_height * 0.16
+            lx = cx - w_t * 0.5
+            rx = cx + w_t * 0.5
+            _stroke_broad_nib_bezier(
+                canvas,
+                (lx, mid_y + amp * 0.45),
+                (lx + w_t * 0.28, mid_y - amp * 1.55),
+                (rx - w_t * 0.28, mid_y + amp * 1.55),
+                (rx, mid_y - amp * 0.45),
+                rx=max(2.0, tw * 0.54), ry=max(2.0, tw * 0.48),
+            )
+
+        elif ch == "^":
+            top_y = cap_top + cap_h * 0.04
+            ch_h = cap_h * 0.34
+            dx = cap_h * 0.22
+            thick = max(3.0, tw * 1.02)
+            _draw_textured_diag_bar(canvas, (cx - dx, top_y + ch_h), (cx, top_y), thick)
+            _draw_textured_diag_bar(canvas, (cx, top_y), (cx + dx, top_y + ch_h), thick)
+
+        out[ch] = finalize_glyph(canvas, work_size, out_size, blur_radius, smooth)
+
+    return out
+
+
 def _find_preview_font(size: int = 16):
     try:
         from PIL import ImageFont
@@ -1814,6 +2907,7 @@ def save_preview_sheet(
     title: str,
     metrics_orig: Dict[str, float],
     work_size: int,
+    show_cap_line: bool = False,
 ) -> None:
     """Собирает сетку превью с Unicode-подписями (поддержка кириллицы через Pillow)."""
     if not glyphs:
@@ -1825,7 +2919,8 @@ def save_preview_sheet(
     pad_box = 10
     g_box = cell_w - pad_box * 2
 
-    # Относительные направляющие (x_top, baseline, desc_bot) для визуальной проверки выравнивания
+    # Относительные направляющие (cap_top, x_top, baseline, desc_bot) для визуальной проверки выравнивания
+    rel_cap_top = metrics_orig["cap_top"] / float(work_size)
     rel_x_top = metrics_orig["x_top"] / float(work_size)
     rel_base = metrics_orig["baseline"] / float(work_size)
     rel_desc = metrics_orig["desc_bot"] / float(work_size)
@@ -1847,8 +2942,10 @@ def save_preview_sheet(
             y0 = header_h + r * cell_h + 8
             g_arr = cv2.resize(glyphs[ch], (g_box, g_box), interpolation=cv2.INTER_AREA)
             g_rgb = Image.fromarray(cv2.cvtColor(g_arr, cv2.COLOR_GRAY2RGB))
-            # Лёгкие линии метрик (x-height, baseline, descender)
+            # Лёгкие линии метрик (cap-height, x-height, baseline, descender)
             gd = ImageDraw.Draw(g_rgb)
+            if show_cap_line:
+                gd.line([(0, int(g_box * rel_cap_top)), (g_box, int(g_box * rel_cap_top))], fill=(185, 220, 190), width=1)
             gd.line([(0, int(g_box * rel_x_top)), (g_box, int(g_box * rel_x_top))], fill=(210, 225, 245), width=1)
             gd.line([(0, int(g_box * rel_base)), (g_box, int(g_box * rel_base))], fill=(235, 195, 195), width=1)
             gd.line([(0, int(g_box * rel_desc)), (g_box, int(g_box * rel_desc))], fill=(220, 220, 220), width=1)
@@ -1877,6 +2974,8 @@ def build_lowercase(
     input_dir: str,
     output_dir: str,
     script_mode: str = "auto",
+    symbols_mode: str = "all",
+    overwrite_existing: bool = False,
     style: str = "classic",
     x_ratio: float = 0.70,
     w_scale: float = 0.74,
@@ -1903,8 +3002,8 @@ def build_lowercase(
     blur_radius = max(1, int(round(work_size / 190.0)))  # ~2-3px на 512px -> не плавит засечки!
 
     print(
-        f"Вход: {png_dir} | Найдено заглавных: {len(caps)} | Режимы: {', '.join(scripts)} | "
-        f"Стиль: {style} | CapHeight={int(metrics['cap_h'])}, x-height={int(metrics['x_height'])}, "
+        f"Вход: {png_dir} | Найдено заглавных: {len(caps)} | Буквы: {', '.join(scripts) or 'нет'} | "
+        f"Символы: {symbols_mode} | Стиль: {style} | CapHeight={int(metrics['cap_h'])}, x-height={int(metrics['x_height'])}, "
         f"w_scale={metrics['w_scale']:.2f}, StemWidth={metrics['stem_w']:.1f}px (work={work_size}, out={eff_out_size})"
     )
 
@@ -1919,6 +3018,7 @@ def build_lowercase(
     os.makedirs(out_png_dir, exist_ok=True)
 
     counts: Dict[str, int] = {}
+    skipped_originals: List[str] = []
 
     if "latin" in scripts:
         lat_out = generate_latin_lowercase(caps, prims, metrics, work_size, eff_out_size, blur_radius, smooth)
@@ -1948,6 +3048,48 @@ def build_lowercase(
         )
         counts["cyrillic"] = len(cyr_out)
 
+    if symbols_mode in ("all", "digits"):
+        dig_raw = generate_digits(caps, prims, metrics, work_size, eff_out_size, blur_radius, smooth)
+        dig_written: Dict[str, np.ndarray] = {}
+        for ch, img in dig_raw.items():
+            if not overwrite_existing and find_glyph_png(png_dir, ch):
+                skipped_originals.append(ch)
+                continue
+            write_image_unicode(os.path.join(out_png_dir, f"U+{ord(ch):04X}.png"), img)
+            dig_written[ch] = img
+        if dig_raw:
+            save_preview_sheet(
+                dig_raw,
+                DIGITS,
+                os.path.join(output_dir, "digits_preview.png"),
+                f"Digits (kitbash lining figures, {len(dig_raw)}/{len(DIGITS)})",
+                metrics,
+                work_size,
+                show_cap_line=True,
+            )
+        counts["digits"] = len(dig_written)
+
+    if symbols_mode in ("all", "punct"):
+        pun_raw = generate_punctuation(caps, prims, metrics, work_size, eff_out_size, blur_radius, smooth)
+        pun_written: Dict[str, np.ndarray] = {}
+        for ch, img in pun_raw.items():
+            if not overwrite_existing and find_glyph_png(png_dir, ch):
+                skipped_originals.append(ch)
+                continue
+            write_image_unicode(os.path.join(out_png_dir, f"U+{ord(ch):04X}.png"), img)
+            pun_written[ch] = img
+        if pun_raw:
+            save_preview_sheet(
+                pun_raw,
+                PUNCT_CHARS,
+                os.path.join(output_dir, "punctuation_preview.png"),
+                f"Punctuation & symbols (kitbash, {len(pun_raw)}/{len(PUNCT_CHARS)})",
+                metrics,
+                work_size,
+                show_cap_line=True,
+            )
+        counts["punct"] = len(pun_written)
+
     if copy_caps:
         copied = 0
         for ch in LATIN_UPPER + CYR_UPPER:
@@ -1960,8 +3102,11 @@ def build_lowercase(
                     copied += 1
         counts["copied_caps"] = copied
 
-    total = counts.get("latin", 0) + counts.get("cyrillic", 0)
-    print(f"Готово! Сгенерировано строчных глифов: {total} ({counts}) -> {out_png_dir}")
+    if skipped_originals:
+        print(f"Сохранены исходные (не перезаписаны, {len(skipped_originals)}): {' '.join(skipped_originals)}")
+
+    total = counts.get("latin", 0) + counts.get("cyrillic", 0) + counts.get("digits", 0) + counts.get("punct", 0)
+    print(f"Готово! Сгенерировано глифов: {total} ({counts}) -> {out_png_dir}")
     return counts
 
 
@@ -1974,7 +3119,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("-i", "--input", required=True, help=h["input"])
     p.add_argument("-o", "--output", default="./lowercase_out", help=h["output"])
-    p.add_argument("--script", choices=["auto", "latin", "cyrillic", "both"], default="auto", help=h["script"])
+    p.add_argument("--script", choices=["auto", "latin", "cyrillic", "both", "none"], default="auto", help=h["script"])
+    p.add_argument("--symbols", choices=["all", "digits", "punct", "none"], default="all", help=h["symbols"])
+    p.add_argument("--overwrite", action="store_true", help=h["overwrite"])
     p.add_argument("--style", choices=["classic", "smallcaps"], default="classic", help=h["style"])
     p.add_argument("--x-ratio", type=float, default=0.70, help=h["x_ratio"])
     p.add_argument("--w-scale", type=float, default=0.74, help=h["w_scale"])
@@ -1991,6 +3138,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         input_dir=args.input,
         output_dir=args.output,
         script_mode=args.script,
+        symbols_mode=args.symbols,
+        overwrite_existing=args.overwrite,
         style=args.style,
         x_ratio=args.x_ratio,
         w_scale=args.w_scale,
