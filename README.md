@@ -1,3 +1,10 @@
+# Font restore deepvecfont v2 cli
+
+**Язык / Language:** [Русский](#russian) | [English](#english)
+
+<a id="russian"></a>
+## Русская версия
+
 # dvf2_font_restore_cli.py
 
 Самостоятельный скрипт для достройки недостающих заглавных и строчных латинских букв (`A–Z`, `a–z`) по неполному шрифту (`.ttf`/`.otf`), папке с изображениями или одному изображению (также заложена поддержка будущих кириллических чекпоинтов). Скрипт использует модифицированную версию deepvecfont-v2 для Windows, без FontForge.
@@ -35,6 +42,7 @@ DeepVecFont-v2 Local CLI решает задачу иначе:
 > Вы можете сами создать чекпоинт при наличии технических возможностей и навыков. В папке `deepvecfont-v2` есть все необходимые инструменты для выполнения этой работы.
 
 ## Особенности
+
 - **Без FontForge**: подготовка `.sfd` (SplineSet), рендер эталонов и сборка итогового `.ttf`/`.otf` выполняются целиком на `fontTools` (совместимо с обычным Python на Windows).
 - **Авто-клон репозитория**: при первом запуске автоматически скачивает `yizhiwang96/deepvecfont-v2` и применяет патчи совместимости (однопоточность, NumPy 2.x, отключение отбраковки дублей).
 - **Сохранение существующих символов**: цифры, знаки препинания и прочие глифы переносятся в выходной шрифт **только если они уже были во входном шрифте**.
@@ -83,6 +91,7 @@ python dvf2_font_restore_cli.py -i latin.ttf -o homoglyphs.ttf --work-dir ./dvf2
 ```
 
 ## Основные параметры CLI
+
 | Параметр | По умолчанию | Назначение |
 | --- | --- | --- |
 | `-i`, `--input` | *(обязат.)* | Путь к `.ttf`/`.otf`, папке с изображениями или одному изображению |
@@ -103,6 +112,7 @@ python dvf2_font_restore_cli.py -i latin.ttf -o homoglyphs.ttf --work-dir ./dvf2
 | `--homoglyphs-overwrite` | `false` | Перезаписывать уже существующие кириллические глифы при `--homoglyphs` |
 
 ## Обновление (совместимость с 600.ckpt, интерактивная перерисовка и кириллица)
+
 - `--ref-nshot` по умолчанию `0` — автоматически считывается из чекпоинта (`4` для `600.ckpt`).
 - `--refs E,O,A,S` — ручной выбор 4 эталонных букв (по умолчанию выбираются 4 разнообразные буквы из разных стилевых групп).
 - `--fill-rule nonzero|evenodd` — правило заливки SVG при превью и автоотборе (по умолчанию `nonzero`, как в самом SVG и TrueType/OpenType; поддерживает 2× суперсэмплинг и авто-масштабирование карточек превью).
@@ -127,3 +137,137 @@ python dvf2_font_restore_cli.py -i latin.ttf -o homoglyphs.ttf --work-dir ./dvf2
   ```
 - **Экспорт TTF/OTF для Windows Font Viewer / DirectWrite**: усилены таблицы `OS/2`, `hmtx`, `head`, `name`, `post` и добавлена самопроверка сохранённого шрифта. Чтобы перепаковать уже готовый результат, выполните запуск с `--repack-only`.
 
+<a id="english"></a>
+## English version
+
+# dvf2_font_restore_cli.py
+
+A standalone script for completing missing uppercase and lowercase Latin letters (`A–Z`, `a–z`) from an incomplete font (`.ttf`/`.otf`), a folder of images, or a single image (support for future Cyrillic checkpoints is also included). The script uses a modified version of deepvecfont-v2 for Windows, without FontForge.
+
+When restoring historical or incomplete fonts (from signs, covers, or fragments of typefaces), the main difficulty is accurately completing the missing characters without destroying the plastic rhythm, proportions, and contrast of the original typeface.
+
+Most modern solutions in this area are raster img2img and style-transfer models (FontDiffuser, MX-Font, LF-Font, VQ-Font, zi2zi). They all work by texture transfer: they require a neutral “skeleton” character (Content Image) to be selected in advance and stretch the reference style onto it. If the donor's proportions do not match the font being restored, diffusion or GANs distort the geometry of the character and require subsequent raster tracing.
+DeepVecFont-v2 Local CLI solves the task differently:
+
+* Direct vector generation (Bézier curves) without an intermediate raster or tracing, outputting directly to a valid `.ttf` / `.otf`.
+* Operation without a donor skeleton: the model restores proportions, width, and shape of missing letters solely from 4–8 available reference glyphs in latent space.
+* Role in the restorer's pipeline: the neural network acts as a “visual compass,” helping the designer capture the character and plasticity of the missing letters without arbitrary invention. For commercial production quality, a clean outline is still built parametrically or on a modular skeleton grid (as in Metafont / parametric tools Fontra, Glyphs, or RoboFont).
+
+**Link with vector reconstruction (VecFontSDF):** during generation, DeepVecFont-v2 creates a series of variants for each letter, allowing you to choose the glyph with the best plastic character—even if its initial vector outline contains artifacts. Such a selected sample can additionally be passed through [VecFontSDF](https://github.com/ymxbj/VecFontSDF)—an SDF-based model that acts as a smart “tracer-reconstructor” and converts a raster image of a specific letter into clean quadratic Bézier curves much more accurately than classic Potrace.
+
+> **Important:** this project does **not** contain an original copy of [deepvecfont-v2](https://github.com/yizhiwang96/deepvecfont-v2), but a **modified version adapted for Windows** (`dvf2_font_restore_cli.py` — the script works without FontForge entirely on `fontTools`, single-threaded `data_utils` launch, NumPy 2.x support, compatibility patches, accelerated point redraw of individual letters, diagnostics of stuck contours, and enhanced TTF/OTF export for Windows Font Viewer / DirectWrite).
+
+## Required checkpoint download for Latin
+
+To work with **Latin letters**, you must download a pretrained checkpoint (e.g., `600.ckpt`):
+
+The checkpoint used by the project authors `yizhiwang96/deepvecfont-v2` can be found on [OneDrive](https://1drv.ms/u/s!AkDQSKsmQQCghdBAA2WANQ3KcNV6uQ?e=p6NMIP) or [BaiduYun](https://pan.baidu.com/s/1zyVBDazvSVIAGnmHQHO1GA) (password: `pmr2`). Place the `data` folder in the root directory.
+
+- Put the downloaded weights file (e.g., `600.ckpt`) into the script folder or specify its path via `--ckpt`.
+- If you also download the dataset, place the `data` folder in the repository root (`deepvecfont-v2/data`).
+
+For Cyrillic, use checkpoint [`80_2800.ckpt`](https://github.com/vasiliypavlov/font-restore-deepvecfont-v2-cli/releases/download/v0.2.4/80_2800.ckpt).
+
+- Cyrillic (А–Я, а–я without Ёё), 64 characters
+- 8 characters (base set: А, В, Н, О, а, д, к, о)
+- 81 steps (up to 80 Bézier commands for serifs and complex characters)
+- Cyrillic serif typeface (stroke contrast, serifs, extenders)
+- 600 epochs on 1,030 Russian fonts + 80 fine-tuning epochs on 277 serif fonts
+
+> You can create a checkpoint yourself if you have the technical capabilities and skills. The `deepvecfont-v2` folder contains all necessary tools for this work.
+
+## Features
+
+- **No FontForge**: preparation of `.sfd` (SplineSet), rendering of references, and assembly of the final `.ttf`/`.otf` are performed entirely with `fontTools` (compatible with regular Python on Windows).
+- **Automatic repository clone**: on first launch, automatically downloads `yizhiwang96/deepvecfont-v2` and applies compatibility patches (single-threading, NumPy 2.x, disabling duplicate rejection).
+- **Preservation of existing characters**: digits, punctuation marks, and other glyphs are transferred to the output font **only if they were already present in the input font**.
+- **Automatic selection of the best sample + manual replacement**: saves the contact sheet `candidates_preview.png` and `selection.json`, allowing the font to be instantly rebuilt via `--pick` and `--repack-only` without rerunning the neural network.
+
+## Installation
+
+1. Install system utilities (they must be in `PATH`):
+   - **FontForge**: winget install -e --id FontForge.FontForge
+   - **Potrace** (needed for image mode): https://potrace.sourceforge.net/ (or `brew install potrace` / `sudo apt-get install potrace`)
+2. Install Python packages:
+   ```bash
+   pip install -r requirements.txt
+   ```
+   *(For GPU acceleration, install `torch` / `torchvision` with support for your CUDA version from https://pytorch.org/.)*
+
+## Usage examples
+
+### 1. Completing an incomplete font (`.ttf` / `.otf`)
+```bash
+python dvf2_font_restore_cli.py -i incomplete.ttf -o restored.ttf --ckpt 600.ckpt
+```
+
+```bash
+python dvf2_font_restore_cli.py -i incomplete.ttf -o restored_cyrillic.ttf --script cyrillic  --ckpt 80_2800.ckpt
+```
+
+### 2. Generation from a folder of images (e.g., Tarot cards)
+```bash
+python dvf2_font_restore_cli.py -i ./cards -o tarot_latin.ttf --ckpt 600.ckpt --search-mode bottom
+```
+
+### 3. Generation from a single image
+```bash
+python dvf2_font_restore_cli.py -i ./sheet.png -o sheet.otf --ckpt 600.ckpt --search-mode full
+```
+
+### 4. Manual replacement of individual letters after viewing `dvf2_work/candidates_preview.png`
+```bash
+python dvf2_font_restore_cli.py -i incomplete.ttf -o restored.ttf --work-dir ./dvf2_work --pick B=3,g=5,Q=1 --repack-only
+```
+
+### 5. Transfer of Latin homoglyphs
+```bash
+python dvf2_font_restore_cli.py -i latin.ttf -o homoglyphs.ttf --work-dir ./dvf2_work --repack-only --homoglyphs strict
+```
+
+## Main CLI parameters
+
+| Parameter | Default | Purpose |
+| --- | --- | --- |
+| `-i`, `--input` | *(required)* | Path to `.ttf`/`.otf`, a folder of images, or a single image |
+| `-o`, `--output` | *(required)* | Path to the output `.ttf` or `.otf` file |
+| `--ckpt` | `600.ckpt` | Path to the DeepVecFont-v2 weights file |
+| `--repo-dir` | `./deepvecfont-v2` | Repository folder (automatically cloned if missing) |
+| `--work-dir` | `./dvf2_work` | Working folder (glyphs, SVG candidates, `candidates_preview.png`, `selection.json`, `font_specimen.png`) |
+| `--search-mode` | `bottom` | Text search area for images: `full`, `bottom`, `top`, `center` |
+| `--ocr-conf` | `0.35` | EasyOCR confidence threshold |
+| `--blur` | `0.0` | PNG blur before potrace vectorization |
+| `--n-samples` | `10` | Number of variants for each missing letter |
+| `--ref-nshot` | `0` | Limit the number of reference letters (`0` — use all found) |
+| `--cpu` | `false` | Force CPU execution |
+| `--pick` | `""` | Manual sample selection: `B=3,g=5,Q=1` |
+| `--repack-only` | `false` | Fast font rebuild from ready SVG files without inference |
+| `--save-svg-zip` | `false` | Additionally save an archive of all SVG files in `--work-dir` |
+| `--homoglyphs` | `none` | Copy Latin homoglyphs into separate Cyrillic Unicode cells: `none`, `strict` (18 exact matches), `extended` (+ `k/Ё/ё/І/Ї/Ј/Ѕ`) |
+| `--homoglyphs-overwrite` | `false` | Overwrite existing Cyrillic glyphs when using `--homoglyphs` |
+
+## Update (compatibility with 600.ckpt, interactive redraw, and Cyrillic)
+
+- `--ref-nshot` defaults to `0` — automatically read from the checkpoint (`4` for `600.ckpt`).
+- `--refs E,O,A,S` — manual selection of 4 reference letters (by default, 4 diverse letters from different style groups are selected).
+- `--fill-rule nonzero|evenodd` — SVG fill rule for preview and automatic selection (default `nonzero`, as in SVG itself and TrueType/OpenType; supports 2× supersampling and automatic scaling of preview cards).
+- `--svg-variant refined|wo_refine|both` — selection of the SVG variant from the DeepVecFont-v2 cache: `refined` (default), `wo_refine` (autoregressive outline before `parallel_decoder`), or `both` (show both variants side by side).
+- **Interactive redraw of individual letters (including original ones!)** with accelerated point generation of only selected characters (`DVF2_TARGET_CHAR_IDS`):
+  ```bash
+  python dvf2_font_restore_cli.py -i incomplete.ttf -o restored.ttf --work-dir ./dvf2_work --repack-only --interactive
+  # or specify letters and the number of reference quartets immediately:
+  python dvf2_font_restore_cli.py -i incomplete.ttf -o restored.ttf --work-dir ./dvf2_work --repack-only --refine a,g,B --num-quads 4 --quad-samples 4
+  ```
+  The script creates a sheet `dvf2_work/refine_idXX_L.png` with headings for quartets (`a (O, C, R, D)` → `a1..a4`, `a (b, o, d, c)` → `a5..a8`, etc.). The first quartets automatically prefer simpler contours (without overly complex glyphs such as `Q`). If DeepVecFont-v2 gets stuck at one point without EOS and the closing line cuts the letter like a “butterfly,” the card is marked with a red frame and `(!)` (and is also penalized during automatic selection). In the console, it is enough to enter `a7`, `a:7`, or `7` (`0` — keep the current one, `+` — add more quartets, `refs=l,o,p,v` — custom quartet, `s` — skip). The selection is saved to `dvf2_work/selection_overrides.json`.
+- **Support for future Cyrillic checkpoints (e.g., `600cyrlic.ckpt`)**:
+  - `--script auto|latin|cyrillic` (default `auto` — determined from weights and file name).
+  - `--char-num 64` (without `Ёё`) or `66` (with `Ёё`), `0` — auto-detect.
+  - `--charset-file my_charset.txt` — arbitrary UTF-8 character order.
+- **Transfer of Latin homoglyphs to Cyrillic (optional)**:
+  - `--homoglyphs strict` adds 18 safe matches (`А←A, В←B, Е←E, К←K, М←M, Н←H, О←O, Р←P, С←C, Т←T, Х←X, а←a, е←e, о←o, р←p, с←c, у←y, х←x`) as separate Cyrillic glyphs (the original Latin glyphs are not affected).
+  - `--homoglyphs extended` additionally copies `к←k, Ё←Ë, ё←ë, І←I, і←i, Ї←Ï, ї←ï, Ј←J, ј←j, Ѕ←S, ѕ←s` (if the source glyphs exist in the font).
+  - By default, existing Cyrillic letters are not overwritten; to allow replacement, add `--homoglyphs-overwrite`.
+  ```bash
+  python dvf2_font_restore_cli.py -i restored_latin.ttf -o restored_with_cyr_homoglyphs.ttf --work-dir ./dvf2_work --repack-only --homoglyphs strict
+  ```
+- **TTF/OTF export for Windows Font Viewer / DirectWrite**: the `OS/2`, `hmtx`, `head`, `name`, and `post` tables have been strengthened, and a self-check of the saved font has been added. To repack an already finished result, run with `--repack-only`.
