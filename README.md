@@ -112,6 +112,7 @@ python dvf2_font_restore_cli.py -i latin.ttf -o homoglyphs.ttf --work-dir ./dvf2
 | `--save-svg-zip` | `false` | Дополнительно сохранить архив всех SVG в `--work-dir` |
 | `--homoglyphs` | `none` | Копировать латинские омоглифы в отдельные кириллические ячейки Unicode: `none`, `strict` (18 точных совпадений), `extended` (+ `k/Ё/ё/І/Ї/Ј/Ѕ`) |
 | `--homoglyphs-overwrite` | `false` | Перезаписывать уже существующие кириллические глифы при `--homoglyphs` |
+| `--candidates` | `none` | Выгрузить все SVG/PNG кандидаты в папку `candidates/U+XXXX_<символ>` / `(требует --ckpt)`: `all` = только отсутствующие, либо явный набор символов (напр. `Aaf` — можно включая уже существующие, без перезаписи оригиналов). |
 
 ## Обновление (совместимость с 600.ckpt, интерактивная перерисовка и кириллица)
 
@@ -249,6 +250,7 @@ python dvf2_font_restore_cli.py -i latin.ttf -o homoglyphs.ttf --work-dir ./dvf2
 | `--save-svg-zip` | `false` | Additionally save an archive of all SVG files in `--work-dir` |
 | `--homoglyphs` | `none` | Copy Latin homoglyphs into separate Cyrillic Unicode cells: `none`, `strict` (18 exact matches), `extended` (+ `k/Ё/ё/І/Ї/Ј/Ѕ`) |
 | `--homoglyphs-overwrite` | `false` | Overwrite existing Cyrillic glyphs when using `--homoglyphs` |
+| `--candidates` | `none` | Export all SVG/PNG candidates to the folder `candidates/U+XXXX_<character>/` (requires `--ckpt`): `all` = only those that are missing, or a specific set of characters (e.g., `Aaf` — can include characters that already exist, without overwriting the originals). |
 
 ## Update (compatibility with 600.ckpt, interactive redraw, and Cyrillic)
 
