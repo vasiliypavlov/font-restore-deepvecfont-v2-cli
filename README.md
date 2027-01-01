@@ -41,7 +41,7 @@ DeepVecFont-v2 Local CLI решает задачу иначе:
 ## Установка
 
 1. Установите системные утилиты (должны быть в `PATH`):
-   - **Git**: https://git-scm.com/
+   - **FontForge**: winget install -e --id FontForge.FontForge
    - **Potrace** (нужен для режима изображений): https://potrace.sourceforge.net/ (или `brew install potrace` / `sudo apt-get install potrace`)
 2. Установите Python-пакеты:
    ```bash
