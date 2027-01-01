@@ -1,0 +1,273 @@
+{
+  "format": "dvf2_font_project_v2",
+  "naming_scheme": "unicode",
+  "family_name": "Pamela_Colman_Smith_font",
+  "script_mode": "latin",
+  "char_num": 52,
+  "charset": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+  "base_font": "base_font.ttf",
+  "base_font_origin": "source_font",
+  "fill_rule": "nonzero",
+  "glyphs": {
+    "A": {
+      "file_tag": "U+0041",
+      "char_id": 0,
+      "unicode": 65,
+      "source": "original",
+      "svg": "svg/U+0041.svg",
+      "png": "png/U+0041.png",
+      "svg_sha256": "bdc4bd55610b2d131d80e8351bfe54dc1a9102928d6fdc3c2c76a0f514223592",
+      "png_sha256": "805542eb948f4c93fe351c9e5f8af04357a46dd83118bfee63b176d36f236b0f"
+    },
+    "B": {
+      "file_tag": "U+0042",
+      "char_id": 1,
+      "unicode": 66,
+      "source": "original",
+      "svg": "svg/U+0042.svg",
+      "png": "png/U+0042.png",
+      "svg_sha256": "76480f902b3ddf653ea9298d77f67ba677bb1a68eee44c4948e66c330e3478c4",
+      "png_sha256": "02dec535fee207821aa7a76629ad982a3e6c2e9bd0f8afec7ab57f72b5f12c81"
+    },
+    "C": {
+      "file_tag": "U+0043",
+      "char_id": 2,
+      "unicode": 67,
+      "source": "original",
+      "svg": "svg/U+0043.svg",
+      "png": "png/U+0043.png",
+      "svg_sha256": "2e8a7dadaa0cf6edc0ca220c4bd9d690d4a7bebbbc63fdc4350d09e6593c5057",
+      "png_sha256": "362bb9923d118cb6b01b0764bcfc1462eb45684e5c93185475a31043dd953f0a"
+    },
+    "D": {
+      "file_tag": "U+0044",
+      "char_id": 3,
+      "unicode": 68,
+      "source": "original",
+      "svg": "svg/U+0044.svg",
+      "png": "png/U+0044.png",
+      "svg_sha256": "3c433df14ecf1e126f00bef352d1f9cee166eaa51b490cfaf561746bd029a9fe",
+      "png_sha256": "85bab8ec52b74d8a763ca01d7a3ca40468a6e6840d161621ee3592fbb4d866bc"
+    },
+    "E": {
+      "file_tag": "U+0045",
+      "char_id": 4,
+      "unicode": 69,
+      "source": "original",
+      "svg": "svg/U+0045.svg",
+      "png": "png/U+0045.png",
+      "svg_sha256": "7ef8cc511fb497a15d2cb297afad6b15715fe2b38bb5c85660fa75c219936ec1",
+      "png_sha256": "6158c79b1e2d78230095d72e294f68f0b960bfd1c41526dcdef674c8f9885a4b"
+    },
+    "F": {
+      "file_tag": "U+0046",
+      "char_id": 5,
+      "unicode": 70,
+      "source": "original",
+      "svg": "svg/U+0046.svg",
+      "png": "png/U+0046.png",
+      "svg_sha256": "8158185ca5c8564977f03636e93a125ca0d863c220e010cd63fdfd385b211433",
+      "png_sha256": "1199aa83dfb009bef9a5845b48a9f19cca0cd1af48d93ebd2ad16e73360a0cba"
+    },
+    "G": {
+      "file_tag": "U+0047",
+      "char_id": 6,
+      "unicode": 71,
+      "source": "original",
+      "svg": "svg/U+0047.svg",
+      "png": "png/U+0047.png",
+      "svg_sha256": "ace360d43853781e71a417202c6fd535b2fb10d5598b80c203d7272cfc9f51e8",
+      "png_sha256": "90a44bbc3c5536df4b4599fb3e02767b55921afd60d5bb693f25f4141bb6c068"
+    },
+    "H": {
+      "file_tag": "U+0048",
+      "char_id": 7,
+      "unicode": 72,
+      "source": "original",
+      "svg": "svg/U+0048.svg",
+      "png": "png/U+0048.png",
+      "svg_sha256": "d7692a2de6f7ddc7b2658e75c8d9737a24e59f69d25b96f343be2ae35f046be8",
+      "png_sha256": "65a3756f02e86bc24b3405f9e38aab8390fe05823d08f5bf2415944afbf8724c"
+    },
+    "I": {
+      "file_tag": "U+0049",
+      "char_id": 8,
+      "unicode": 73,
+      "source": "original",
+      "svg": "svg/U+0049.svg",
+      "png": "png/U+0049.png",
+      "svg_sha256": "1c920872d6838d50204ae075c4fb9a3f363612e1a0710da87d79dbcd8197438b",
+      "png_sha256": "c7f36f91059ad7570f1f679c17ba59fbab72f6be91a012eecd167bdf23778a93"
+    },
+    "J": {
+      "file_tag": "U+004A",
+      "char_id": 9,
+      "unicode": 74,
+      "source": "original",
+      "svg": "svg/U+004A.svg",
+      "png": "png/U+004A.png",
+      "svg_sha256": "498ca9064b0103f72180bd44e0dbf00d3d58fd182f006ab0e4da067076092b55",
+      "png_sha256": "6a69b262ab1a84b7445bcadc2ea536698cdddbbb97e736cfc419b38779869622"
+    },
+    "K": {
+      "file_tag": "U+004B",
+      "char_id": 10,
+      "unicode": 75,
+      "source": "original",
+      "svg": "svg/U+004B.svg",
+      "png": "png/U+004B.png",
+      "svg_sha256": "1b1cb4eff024da1600a287a1e3c96387817e74374cd9508187185da139bf052e",
+      "png_sha256": "be04915651309e6d98faef3decc947999a72ef28d5a5a2233e0b46795777f353"
+    },
+    "L": {
+      "file_tag": "U+004C",
+      "char_id": 11,
+      "unicode": 76,
+      "source": "original",
+      "svg": "svg/U+004C.svg",
+      "png": "png/U+004C.png",
+      "svg_sha256": "98532e1ff45087cc82aabd4b26d7129259923c2c629e24d7f077c837f068c20b",
+      "png_sha256": "76c630f5b9704d1e9696414d6995d64fe963cca5c182e529dbfea643788f39da"
+    },
+    "M": {
+      "file_tag": "U+004D",
+      "char_id": 12,
+      "unicode": 77,
+      "source": "original",
+      "svg": "svg/U+004D.svg",
+      "png": "png/U+004D.png",
+      "svg_sha256": "1b21818d31417bca9a7aeb5dad0c8de17291d956b3f386763f7c2c38e676cc39",
+      "png_sha256": "da6947b10f8f102c26b04f34ec1d4f66b8d996c2599c5fa1f748973ae61c3c05"
+    },
+    "N": {
+      "file_tag": "U+004E",
+      "char_id": 13,
+      "unicode": 78,
+      "source": "original",
+      "svg": "svg/U+004E.svg",
+      "png": "png/U+004E.png",
+      "svg_sha256": "955be5a074ea765372ce975e2eb3a142baf04c9df3f34d6537563760211c1fc4",
+      "png_sha256": "9d7742fcb6d850ebc41987138929bdee46d2aa02be22b9bc5a6962dc6f463d30"
+    },
+    "O": {
+      "file_tag": "U+004F",
+      "char_id": 14,
+      "unicode": 79,
+      "source": "original",
+      "svg": "svg/U+004F.svg",
+      "png": "png/U+004F.png",
+      "svg_sha256": "8e5d59f9eadbadd047a82309e00d06392e32d2065678f1f4b2fd07621e13bfba",
+      "png_sha256": "c50412e00f5ff87f3cfddb065f8168368eedaffe29c85a1680ce791443089a31"
+    },
+    "P": {
+      "file_tag": "U+0050",
+      "char_id": 15,
+      "unicode": 80,
+      "source": "original",
+      "svg": "svg/U+0050.svg",
+      "png": "png/U+0050.png",
+      "svg_sha256": "5065146757b0d6b164ec87f5fe19d26014d2b13a49d242e2b8519a079b399df7",
+      "png_sha256": "a8747ac0c7a2d78374d058887900bbe6c0fdb9dae0548704f8a87793f4a5ccad"
+    },
+    "Q": {
+      "file_tag": "U+0051",
+      "char_id": 16,
+      "unicode": 81,
+      "source": "original",
+      "svg": "svg/U+0051.svg",
+      "png": "png/U+0051.png",
+      "svg_sha256": "f335a16a8c492c103edc590db48f56867704dd72944ed19a1d9960b7212d88c1",
+      "png_sha256": "6fc07ee5e43e98ae09395623e77b272bd1db95f0474e6c1a0b4bf66643aa51e7"
+    },
+    "R": {
+      "file_tag": "U+0052",
+      "char_id": 17,
+      "unicode": 82,
+      "source": "original",
+      "svg": "svg/U+0052.svg",
+      "png": "png/U+0052.png",
+      "svg_sha256": "a2863b91aa0ea8dad65b9d73a13eb825eea71bf4236185375dcd5db97560a450",
+      "png_sha256": "9869f675eb417de8f1f7e14b14cb53ed1986646dddbad4eb72756506366f7e79"
+    },
+    "S": {
+      "file_tag": "U+0053",
+      "char_id": 18,
+      "unicode": 83,
+      "source": "original",
+      "svg": "svg/U+0053.svg",
+      "png": "png/U+0053.png",
+      "svg_sha256": "1cfdbfc1828395f7d3b8e57758ebf128a4bcb1ca43ff2624e2a7181a8fe2be34",
+      "png_sha256": "3369a925cfc4e0940addd9585f0664746e60f4f82fddb319d8cbd3dc5c50f669"
+    },
+    "T": {
+      "file_tag": "U+0054",
+      "char_id": 19,
+      "unicode": 84,
+      "source": "original",
+      "svg": "svg/U+0054.svg",
+      "png": "png/U+0054.png",
+      "svg_sha256": "500f35b1f8f28b58aef9cc383525f9821cdda8a2c9e9ad2e750b6c248c6169ae",
+      "png_sha256": "760db5520d2cc0c9c30f3971863628c79e4b84af6cd88faf50106ba61f914828"
+    },
+    "U": {
+      "file_tag": "U+0055",
+      "char_id": 20,
+      "unicode": 85,
+      "source": "original",
+      "svg": "svg/U+0055.svg",
+      "png": "png/U+0055.png",
+      "svg_sha256": "c2e195661ff7e69970ac1d9232fe28f0354294b5910fd2ee1d80588038639a19",
+      "png_sha256": "d6a1508d52a8c105b31cfd534cd7ed7117004808f7fbd553a20ca8511fdaac48"
+    },
+    "V": {
+      "file_tag": "U+0056",
+      "char_id": 21,
+      "unicode": 86,
+      "source": "original",
+      "svg": "svg/U+0056.svg",
+      "png": "png/U+0056.png",
+      "svg_sha256": "5bcbe86239dbe341daa2e2ce147300629e754df140dfb74213c990d45673e17c",
+      "png_sha256": "6a3e42100a12ea527021a4da98e4d70dcc3cb50b959d6892fd2598b38338a650"
+    },
+    "W": {
+      "file_tag": "U+0057",
+      "char_id": 22,
+      "unicode": 87,
+      "source": "original",
+      "svg": "svg/U+0057.svg",
+      "png": "png/U+0057.png",
+      "svg_sha256": "9541ff02902e38bd4d0ade7c9f19327e2d62ac33fce2d7bb63c24919240cb607",
+      "png_sha256": "e4a0e4df0b0a251fcfeac41cc44a89a4024acfbb355dfa5f0180c9d50d10b69a"
+    },
+    "X": {
+      "file_tag": "U+0058",
+      "char_id": 23,
+      "unicode": 88,
+      "source": "original",
+      "svg": "svg/U+0058.svg",
+      "png": "png/U+0058.png",
+      "svg_sha256": "3782afe9cadd6710ad46af3ee0c0aa382d38077f801b3322d95cd91f1c07110e",
+      "png_sha256": "e7ed35f14431d2a857ecb51cd7d6e4d264bb79c75b4b80c810f0628ceb78c774"
+    },
+    "Y": {
+      "file_tag": "U+0059",
+      "char_id": 24,
+      "unicode": 89,
+      "source": "original",
+      "svg": "svg/U+0059.svg",
+      "png": "png/U+0059.png",
+      "svg_sha256": "3eb381b5ac855964dfb0fb83d0ba89d99a0b8f1fe14962c9089648506863173c",
+      "png_sha256": "828dcd8cc4d1e9f2737689fba2f43d2f6da3a815827d5d5ff399ebf9f2433ef6"
+    },
+    "Z": {
+      "file_tag": "U+005A",
+      "char_id": 25,
+      "unicode": 90,
+      "source": "original",
+      "svg": "svg/U+005A.svg",
+      "png": "png/U+005A.png",
+      "svg_sha256": "857eb71ae5bd8823b3fb51803937d77452c6cc85541ce1193fa487832b38e255",
+      "png_sha256": "f880b9116a79ffb6ad192408d3647fb4087c1240c0a966b8b39e42f35095536a"
+    }
+  }
+}
