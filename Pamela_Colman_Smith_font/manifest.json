@@ -2,272 +2,342 @@
   "format": "dvf2_font_project_v2",
   "naming_scheme": "unicode",
   "family_name": "Pamela_Colman_Smith_font",
-  "script_mode": "latin",
-  "char_num": 52,
-  "charset": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+  "script_mode": "cyrillic",
+  "char_num": 66,
+  "charset": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя",
   "base_font": "base_font.ttf",
   "base_font_origin": "source_font",
   "fill_rule": "nonzero",
   "glyphs": {
-    "A": {
-      "file_tag": "U+0041",
+    "А": {
+      "file_tag": "U+0410",
       "char_id": 0,
-      "unicode": 65,
+      "unicode": 1040,
       "source": "original",
-      "svg": "svg/U+0041.svg",
-      "png": "png/U+0041.png",
+      "svg": "svg/U+0410.svg",
+      "png": "png/U+0410.png",
       "svg_sha256": "bdc4bd55610b2d131d80e8351bfe54dc1a9102928d6fdc3c2c76a0f514223592",
       "png_sha256": "805542eb948f4c93fe351c9e5f8af04357a46dd83118bfee63b176d36f236b0f"
     },
-    "B": {
-      "file_tag": "U+0042",
+    "Б": {
+      "file_tag": "U+0411",
       "char_id": 1,
-      "unicode": 66,
+      "unicode": 1041,
       "source": "original",
-      "svg": "svg/U+0042.svg",
-      "png": "png/U+0042.png",
-      "svg_sha256": "76480f902b3ddf653ea9298d77f67ba677bb1a68eee44c4948e66c330e3478c4",
-      "png_sha256": "02dec535fee207821aa7a76629ad982a3e6c2e9bd0f8afec7ab57f72b5f12c81"
+      "svg": "svg/U+0411.svg",
+      "png": "png/U+0411.png",
+      "svg_sha256": "a8c9acac283341c98e17b4456869b8940c394c8d0c3693d0f2e02ea1330bef15",
+      "png_sha256": "7317c8bb372ecb529638f6167c717c3f01ee9cb42da1b26a42d7125c87d688ae"
     },
-    "C": {
-      "file_tag": "U+0043",
+    "В": {
+      "file_tag": "U+0412",
       "char_id": 2,
-      "unicode": 67,
+      "unicode": 1042,
       "source": "original",
-      "svg": "svg/U+0043.svg",
-      "png": "png/U+0043.png",
-      "svg_sha256": "2e8a7dadaa0cf6edc0ca220c4bd9d690d4a7bebbbc63fdc4350d09e6593c5057",
-      "png_sha256": "362bb9923d118cb6b01b0764bcfc1462eb45684e5c93185475a31043dd953f0a"
+      "svg": "svg/U+0412.svg",
+      "png": "png/U+0412.png",
+      "svg_sha256": "449c3c80b92bde8c0b576dea6810bbdafc98998466513d19e36ec967a36aa743",
+      "png_sha256": "383d4184dd1afef945818d9825416db0d5806cf88d35ea92f2d8d21dbbd6316b"
     },
-    "D": {
-      "file_tag": "U+0044",
+    "Г": {
+      "file_tag": "U+0413",
       "char_id": 3,
-      "unicode": 68,
+      "unicode": 1043,
       "source": "original",
-      "svg": "svg/U+0044.svg",
-      "png": "png/U+0044.png",
-      "svg_sha256": "3c433df14ecf1e126f00bef352d1f9cee166eaa51b490cfaf561746bd029a9fe",
-      "png_sha256": "85bab8ec52b74d8a763ca01d7a3ca40468a6e6840d161621ee3592fbb4d866bc"
+      "svg": "svg/U+0413.svg",
+      "png": "png/U+0413.png",
+      "svg_sha256": "f8d1dbfe1d1975cd2cba1686223adef39feecebe33abbd3c1978ac022cfaf078",
+      "png_sha256": "7bd93c2cd08ac5666deb93801c64c53c4d55f2eaea288cc28bee602fef997a5a"
     },
-    "E": {
-      "file_tag": "U+0045",
+    "Д": {
+      "file_tag": "U+0414",
       "char_id": 4,
-      "unicode": 69,
+      "unicode": 1044,
       "source": "original",
-      "svg": "svg/U+0045.svg",
-      "png": "png/U+0045.png",
+      "svg": "svg/U+0414.svg",
+      "png": "png/U+0414.png",
+      "svg_sha256": "f720b1664314a6e6ce5efc66745c08428ce9bf22d08ca0f09751b38861fc7bfd",
+      "png_sha256": "1694b9e2a0add6834963a8c4f540085578ea509f5aa5611750ba0a4705303cbb"
+    },
+    "Е": {
+      "file_tag": "U+0415",
+      "char_id": 5,
+      "unicode": 1045,
+      "source": "original",
+      "svg": "svg/U+0415.svg",
+      "png": "png/U+0415.png",
       "svg_sha256": "7ef8cc511fb497a15d2cb297afad6b15715fe2b38bb5c85660fa75c219936ec1",
       "png_sha256": "6158c79b1e2d78230095d72e294f68f0b960bfd1c41526dcdef674c8f9885a4b"
     },
-    "F": {
-      "file_tag": "U+0046",
-      "char_id": 5,
-      "unicode": 70,
-      "source": "original",
-      "svg": "svg/U+0046.svg",
-      "png": "png/U+0046.png",
-      "svg_sha256": "8158185ca5c8564977f03636e93a125ca0d863c220e010cd63fdfd385b211433",
-      "png_sha256": "1199aa83dfb009bef9a5845b48a9f19cca0cd1af48d93ebd2ad16e73360a0cba"
-    },
-    "G": {
-      "file_tag": "U+0047",
+    "Ё": {
+      "file_tag": "U+0401",
       "char_id": 6,
-      "unicode": 71,
+      "unicode": 1025,
       "source": "original",
-      "svg": "svg/U+0047.svg",
-      "png": "png/U+0047.png",
-      "svg_sha256": "ace360d43853781e71a417202c6fd535b2fb10d5598b80c203d7272cfc9f51e8",
-      "png_sha256": "90a44bbc3c5536df4b4599fb3e02767b55921afd60d5bb693f25f4141bb6c068"
+      "svg": "svg/U+0401.svg",
+      "png": "png/U+0401.png",
+      "svg_sha256": "e4b2c675e53525f6c858f4dc948286693878e3810bd1b950d5a0ac019a540dff",
+      "png_sha256": "68a6d47703de0e27aa20c7830da1fca963daf295b3400d985b905fa1f083426b"
     },
-    "H": {
-      "file_tag": "U+0048",
+    "Ж": {
+      "file_tag": "U+0416",
       "char_id": 7,
-      "unicode": 72,
+      "unicode": 1046,
       "source": "original",
-      "svg": "svg/U+0048.svg",
-      "png": "png/U+0048.png",
-      "svg_sha256": "d7692a2de6f7ddc7b2658e75c8d9737a24e59f69d25b96f343be2ae35f046be8",
-      "png_sha256": "65a3756f02e86bc24b3405f9e38aab8390fe05823d08f5bf2415944afbf8724c"
+      "svg": "svg/U+0416.svg",
+      "png": "png/U+0416.png",
+      "svg_sha256": "92c2b4e923ff972cdc5551e887b9b0f5488d9d9887359f2cba3cd460a546df09",
+      "png_sha256": "99c87b6302826b300a8028e5dd82075bcd4b71a2332e1525250574fd40ca7e0b"
     },
-    "I": {
-      "file_tag": "U+0049",
+    "З": {
+      "file_tag": "U+0417",
       "char_id": 8,
-      "unicode": 73,
+      "unicode": 1047,
       "source": "original",
-      "svg": "svg/U+0049.svg",
-      "png": "png/U+0049.png",
-      "svg_sha256": "1c920872d6838d50204ae075c4fb9a3f363612e1a0710da87d79dbcd8197438b",
-      "png_sha256": "c7f36f91059ad7570f1f679c17ba59fbab72f6be91a012eecd167bdf23778a93"
+      "svg": "svg/U+0417.svg",
+      "png": "png/U+0417.png",
+      "svg_sha256": "7191d97a811c04feea59a2f19493964b77e576afd87408f136d4e06d9869da5b",
+      "png_sha256": "988633aaff0ccd2723a92b28923725481f53a487cb7a2b82b93a349cc7ba4933"
     },
-    "J": {
-      "file_tag": "U+004A",
+    "И": {
+      "file_tag": "U+0418",
       "char_id": 9,
-      "unicode": 74,
+      "unicode": 1048,
       "source": "original",
-      "svg": "svg/U+004A.svg",
-      "png": "png/U+004A.png",
-      "svg_sha256": "498ca9064b0103f72180bd44e0dbf00d3d58fd182f006ab0e4da067076092b55",
-      "png_sha256": "6a69b262ab1a84b7445bcadc2ea536698cdddbbb97e736cfc419b38779869622"
+      "svg": "svg/U+0418.svg",
+      "png": "png/U+0418.png",
+      "svg_sha256": "95f11ff302fc91fa61d1553285d448727adbfc7c427373e6154856e3b001a98c",
+      "png_sha256": "46f4c9eb1f2aa98f79a53274e0142677fe6696e863d7ec1dfcc221c3574ceb34"
     },
-    "K": {
-      "file_tag": "U+004B",
+    "Й": {
+      "file_tag": "U+0419",
       "char_id": 10,
-      "unicode": 75,
+      "unicode": 1049,
       "source": "original",
-      "svg": "svg/U+004B.svg",
-      "png": "png/U+004B.png",
-      "svg_sha256": "1b1cb4eff024da1600a287a1e3c96387817e74374cd9508187185da139bf052e",
-      "png_sha256": "be04915651309e6d98faef3decc947999a72ef28d5a5a2233e0b46795777f353"
+      "svg": "svg/U+0419.svg",
+      "png": "png/U+0419.png",
+      "svg_sha256": "37ba6919e10c2eba94455181978d5de4cdd6a281b62b8ed74fb99ec857e4fef9",
+      "png_sha256": "fb78c552d09559357e2e84b8084e54d27cbcb5e6a9436776439d6fb4b551b9f3"
     },
-    "L": {
-      "file_tag": "U+004C",
+    "К": {
+      "file_tag": "U+041A",
       "char_id": 11,
-      "unicode": 76,
+      "unicode": 1050,
       "source": "original",
-      "svg": "svg/U+004C.svg",
-      "png": "png/U+004C.png",
-      "svg_sha256": "98532e1ff45087cc82aabd4b26d7129259923c2c629e24d7f077c837f068c20b",
-      "png_sha256": "76c630f5b9704d1e9696414d6995d64fe963cca5c182e529dbfea643788f39da"
+      "svg": "svg/U+041A.svg",
+      "png": "png/U+041A.png",
+      "svg_sha256": "1bec0848007be74df1c1b5d5c23a069a38b20004c1dabcd6439cc09b5777fbcb",
+      "png_sha256": "716d18263b4d9951fce903261ced91b4e68cbbd6fd3b9f4780a6f2f71e08368b"
     },
-    "M": {
-      "file_tag": "U+004D",
+    "Л": {
+      "file_tag": "U+041B",
       "char_id": 12,
-      "unicode": 77,
+      "unicode": 1051,
       "source": "original",
-      "svg": "svg/U+004D.svg",
-      "png": "png/U+004D.png",
+      "svg": "svg/U+041B.svg",
+      "png": "png/U+041B.png",
+      "svg_sha256": "02cb63ce59871fb4a8ab9db139d9016fdc0b1c0ac92bc2208955333714be5a0f",
+      "png_sha256": "ded363ad80a9d69f0128cb4481f4d670323bf8f189172b69a249655c64a7e6a7"
+    },
+    "М": {
+      "file_tag": "U+041C",
+      "char_id": 13,
+      "unicode": 1052,
+      "source": "original",
+      "svg": "svg/U+041C.svg",
+      "png": "png/U+041C.png",
       "svg_sha256": "1b21818d31417bca9a7aeb5dad0c8de17291d956b3f386763f7c2c38e676cc39",
       "png_sha256": "da6947b10f8f102c26b04f34ec1d4f66b8d996c2599c5fa1f748973ae61c3c05"
     },
-    "N": {
-      "file_tag": "U+004E",
-      "char_id": 13,
-      "unicode": 78,
-      "source": "original",
-      "svg": "svg/U+004E.svg",
-      "png": "png/U+004E.png",
-      "svg_sha256": "955be5a074ea765372ce975e2eb3a142baf04c9df3f34d6537563760211c1fc4",
-      "png_sha256": "9d7742fcb6d850ebc41987138929bdee46d2aa02be22b9bc5a6962dc6f463d30"
-    },
-    "O": {
-      "file_tag": "U+004F",
+    "Н": {
+      "file_tag": "U+041D",
       "char_id": 14,
-      "unicode": 79,
+      "unicode": 1053,
       "source": "original",
-      "svg": "svg/U+004F.svg",
-      "png": "png/U+004F.png",
+      "svg": "svg/U+041D.svg",
+      "png": "png/U+041D.png",
+      "svg_sha256": "d7692a2de6f7ddc7b2658e75c8d9737a24e59f69d25b96f343be2ae35f046be8",
+      "png_sha256": "65a3756f02e86bc24b3405f9e38aab8390fe05823d08f5bf2415944afbf8724c"
+    },
+    "О": {
+      "file_tag": "U+041E",
+      "char_id": 15,
+      "unicode": 1054,
+      "source": "original",
+      "svg": "svg/U+041E.svg",
+      "png": "png/U+041E.png",
       "svg_sha256": "8e5d59f9eadbadd047a82309e00d06392e32d2065678f1f4b2fd07621e13bfba",
       "png_sha256": "c50412e00f5ff87f3cfddb065f8168368eedaffe29c85a1680ce791443089a31"
     },
-    "P": {
-      "file_tag": "U+0050",
-      "char_id": 15,
-      "unicode": 80,
+    "П": {
+      "file_tag": "U+041F",
+      "char_id": 16,
+      "unicode": 1055,
       "source": "original",
-      "svg": "svg/U+0050.svg",
-      "png": "png/U+0050.png",
+      "svg": "svg/U+041F.svg",
+      "png": "png/U+041F.png",
+      "svg_sha256": "74bb5ac00a7d08ed640fa9eb4a0f1b71c38df4cd58d0d19adcb8d5be8dbc3959",
+      "png_sha256": "9f6df3d5802da2d8beeaf11cbe14c1608129c2e6e88bc37d86ecd1dab38c7e9f"
+    },
+    "Р": {
+      "file_tag": "U+0420",
+      "char_id": 17,
+      "unicode": 1056,
+      "source": "original",
+      "svg": "svg/U+0420.svg",
+      "png": "png/U+0420.png",
       "svg_sha256": "5065146757b0d6b164ec87f5fe19d26014d2b13a49d242e2b8519a079b399df7",
       "png_sha256": "a8747ac0c7a2d78374d058887900bbe6c0fdb9dae0548704f8a87793f4a5ccad"
     },
-    "Q": {
-      "file_tag": "U+0051",
-      "char_id": 16,
-      "unicode": 81,
-      "source": "original",
-      "svg": "svg/U+0051.svg",
-      "png": "png/U+0051.png",
-      "svg_sha256": "f335a16a8c492c103edc590db48f56867704dd72944ed19a1d9960b7212d88c1",
-      "png_sha256": "6fc07ee5e43e98ae09395623e77b272bd1db95f0474e6c1a0b4bf66643aa51e7"
-    },
-    "R": {
-      "file_tag": "U+0052",
-      "char_id": 17,
-      "unicode": 82,
-      "source": "original",
-      "svg": "svg/U+0052.svg",
-      "png": "png/U+0052.png",
-      "svg_sha256": "a2863b91aa0ea8dad65b9d73a13eb825eea71bf4236185375dcd5db97560a450",
-      "png_sha256": "9869f675eb417de8f1f7e14b14cb53ed1986646dddbad4eb72756506366f7e79"
-    },
-    "S": {
-      "file_tag": "U+0053",
+    "С": {
+      "file_tag": "U+0421",
       "char_id": 18,
-      "unicode": 83,
+      "unicode": 1057,
       "source": "original",
-      "svg": "svg/U+0053.svg",
-      "png": "png/U+0053.png",
-      "svg_sha256": "1cfdbfc1828395f7d3b8e57758ebf128a4bcb1ca43ff2624e2a7181a8fe2be34",
-      "png_sha256": "3369a925cfc4e0940addd9585f0664746e60f4f82fddb319d8cbd3dc5c50f669"
+      "svg": "svg/U+0421.svg",
+      "png": "png/U+0421.png",
+      "svg_sha256": "2e8a7dadaa0cf6edc0ca220c4bd9d690d4a7bebbbc63fdc4350d09e6593c5057",
+      "png_sha256": "362bb9923d118cb6b01b0764bcfc1462eb45684e5c93185475a31043dd953f0a"
     },
-    "T": {
-      "file_tag": "U+0054",
+    "Т": {
+      "file_tag": "U+0422",
       "char_id": 19,
-      "unicode": 84,
+      "unicode": 1058,
       "source": "original",
-      "svg": "svg/U+0054.svg",
-      "png": "png/U+0054.png",
+      "svg": "svg/U+0422.svg",
+      "png": "png/U+0422.png",
       "svg_sha256": "500f35b1f8f28b58aef9cc383525f9821cdda8a2c9e9ad2e750b6c248c6169ae",
       "png_sha256": "760db5520d2cc0c9c30f3971863628c79e4b84af6cd88faf50106ba61f914828"
     },
-    "U": {
-      "file_tag": "U+0055",
+    "У": {
+      "file_tag": "U+0423",
       "char_id": 20,
-      "unicode": 85,
+      "unicode": 1059,
       "source": "original",
-      "svg": "svg/U+0055.svg",
-      "png": "png/U+0055.png",
-      "svg_sha256": "c2e195661ff7e69970ac1d9232fe28f0354294b5910fd2ee1d80588038639a19",
-      "png_sha256": "d6a1508d52a8c105b31cfd534cd7ed7117004808f7fbd553a20ca8511fdaac48"
+      "svg": "svg/U+0423.svg",
+      "png": "png/U+0423.png",
+      "svg_sha256": "df3ddc90d0c56ae06d8b3e65ca58972266c09f0d762ec264cbeb3fae3922547e",
+      "png_sha256": "693eb7f49f0c0048472c89ec534ea1f6907b29865d451d383b74579e1db2579f"
     },
-    "V": {
-      "file_tag": "U+0056",
+    "Ф": {
+      "file_tag": "U+0424",
       "char_id": 21,
-      "unicode": 86,
+      "unicode": 1060,
       "source": "original",
-      "svg": "svg/U+0056.svg",
-      "png": "png/U+0056.png",
-      "svg_sha256": "5bcbe86239dbe341daa2e2ce147300629e754df140dfb74213c990d45673e17c",
-      "png_sha256": "6a3e42100a12ea527021a4da98e4d70dcc3cb50b959d6892fd2598b38338a650"
+      "svg": "svg/U+0424.svg",
+      "png": "png/U+0424.png",
+      "svg_sha256": "d8e4f8964f886be7949bde325477aa86857d3096efc9ac17e556834d70b318dc",
+      "png_sha256": "0a2f188725ff38429008772eeef958fad51f232fed2b514f2e4faa90249aa795"
     },
-    "W": {
-      "file_tag": "U+0057",
+    "Х": {
+      "file_tag": "U+0425",
       "char_id": 22,
-      "unicode": 87,
+      "unicode": 1061,
       "source": "original",
-      "svg": "svg/U+0057.svg",
-      "png": "png/U+0057.png",
-      "svg_sha256": "9541ff02902e38bd4d0ade7c9f19327e2d62ac33fce2d7bb63c24919240cb607",
-      "png_sha256": "e4a0e4df0b0a251fcfeac41cc44a89a4024acfbb355dfa5f0180c9d50d10b69a"
+      "svg": "svg/U+0425.svg",
+      "png": "png/U+0425.png",
+      "svg_sha256": "eeab785d0bcff6af583058074f91916b3570bd1f50a6eb7f564d0c0c35033015",
+      "png_sha256": "a8add5ce96db49bb32c8a5c7dce7c77d1c6110010a7d95162aa785d4ceb5a7a2"
     },
-    "X": {
-      "file_tag": "U+0058",
+    "Ц": {
+      "file_tag": "U+0426",
       "char_id": 23,
-      "unicode": 88,
+      "unicode": 1062,
       "source": "original",
-      "svg": "svg/U+0058.svg",
-      "png": "png/U+0058.png",
-      "svg_sha256": "3782afe9cadd6710ad46af3ee0c0aa382d38077f801b3322d95cd91f1c07110e",
-      "png_sha256": "e7ed35f14431d2a857ecb51cd7d6e4d264bb79c75b4b80c810f0628ceb78c774"
+      "svg": "svg/U+0426.svg",
+      "png": "png/U+0426.png",
+      "svg_sha256": "b395258df325e961f4e91a3d5ac361ce89956dbada08a73847d13fa35ec2a162",
+      "png_sha256": "edee2d78a54d7dd2532e3b894793755e2d2edfe143066c348d18398328493a6b"
     },
-    "Y": {
-      "file_tag": "U+0059",
+    "Ч": {
+      "file_tag": "U+0427",
       "char_id": 24,
-      "unicode": 89,
+      "unicode": 1063,
       "source": "original",
-      "svg": "svg/U+0059.svg",
-      "png": "png/U+0059.png",
-      "svg_sha256": "3eb381b5ac855964dfb0fb83d0ba89d99a0b8f1fe14962c9089648506863173c",
-      "png_sha256": "828dcd8cc4d1e9f2737689fba2f43d2f6da3a815827d5d5ff399ebf9f2433ef6"
+      "svg": "svg/U+0427.svg",
+      "png": "png/U+0427.png",
+      "svg_sha256": "997c6dee7bde3d81ddfa5cb16120c1f74bd7fe007b5bdc69dd23a0532b30bd4a",
+      "png_sha256": "7505cac3aa9640f85ec40be7a16f7bacca3fcaadb194a68be195bab3c81e445b"
     },
-    "Z": {
-      "file_tag": "U+005A",
+    "Ш": {
+      "file_tag": "U+0428",
       "char_id": 25,
-      "unicode": 90,
+      "unicode": 1064,
       "source": "original",
-      "svg": "svg/U+005A.svg",
-      "png": "png/U+005A.png",
-      "svg_sha256": "857eb71ae5bd8823b3fb51803937d77452c6cc85541ce1193fa487832b38e255",
-      "png_sha256": "f880b9116a79ffb6ad192408d3647fb4087c1240c0a966b8b39e42f35095536a"
+      "svg": "svg/U+0428.svg",
+      "png": "png/U+0428.png",
+      "svg_sha256": "d59164db01a7f7efd6387c35ad2856a6e5375072b6578f61f13e2d9cdffcc8c9",
+      "png_sha256": "11c912960b1dbc6be9d1899e97d850937986ce7bca2410c3feec783b6ed8b734"
+    },
+    "Щ": {
+      "file_tag": "U+0429",
+      "char_id": 26,
+      "unicode": 1065,
+      "source": "original",
+      "svg": "svg/U+0429.svg",
+      "png": "png/U+0429.png",
+      "svg_sha256": "94cdb04b781b874ec7ca59fffa95f4c4d17e18ce6f2f334e4cfcd1876f2008c5",
+      "png_sha256": "eee650f1ca7b3a0b4faaf8433b6561d87ce3464ab61bb8ff5b977cf145f8dbe9"
+    },
+    "Ъ": {
+      "file_tag": "U+042A",
+      "char_id": 27,
+      "unicode": 1066,
+      "source": "original",
+      "svg": "svg/U+042A.svg",
+      "png": "png/U+042A.png",
+      "svg_sha256": "db5b8a174029ffeb0726644d789192c317dbced93fe9a5bc6abcc671079d7ce5",
+      "png_sha256": "dc43f3914681ab0b3214f2296fa43d67f34335939e579b83545e9a6a97202086"
+    },
+    "Ы": {
+      "file_tag": "U+042B",
+      "char_id": 28,
+      "unicode": 1067,
+      "source": "original",
+      "svg": "svg/U+042B.svg",
+      "png": "png/U+042B.png",
+      "svg_sha256": "97bb2bd44ff4eed4d5116fa8140582cb9ec4ed86fa271ae80c9a77ace0ac625d",
+      "png_sha256": "b6cc04dca3dd3e4e3c4d6d5b45f23c3fd2ad5f317649b050b4816947922c93eb"
+    },
+    "Ь": {
+      "file_tag": "U+042C",
+      "char_id": 29,
+      "unicode": 1068,
+      "source": "original",
+      "svg": "svg/U+042C.svg",
+      "png": "png/U+042C.png",
+      "svg_sha256": "30ee3dbb4dada4a378db6084592e0473149d3dd170bb4151d5645b3e631f9e50",
+      "png_sha256": "f8bb6360f511c43fa6c77963b9d4a7e7122ff88aa9c558e124024c09493fe2f8"
+    },
+    "Э": {
+      "file_tag": "U+042D",
+      "char_id": 30,
+      "unicode": 1069,
+      "source": "original",
+      "svg": "svg/U+042D.svg",
+      "png": "png/U+042D.png",
+      "svg_sha256": "55ff4d65c8426747d225c6a6df1d93796cd9ff5c4fd13012bb4739a8c860642c",
+      "png_sha256": "c44f3b7a669c69cb5e281191222a44e3769bb4d550e194e605cea7c8f7d04bc2"
+    },
+    "Ю": {
+      "file_tag": "U+042E",
+      "char_id": 31,
+      "unicode": 1070,
+      "source": "original",
+      "svg": "svg/U+042E.svg",
+      "png": "png/U+042E.png",
+      "svg_sha256": "f82a8cb70b6e3d5bd0becb21e351cafae522a44dbb24036de49023e1d3661dcd",
+      "png_sha256": "5996d51026010e6114978be93b9a3916e89a8e454cbfb46d2382bbcf8bdff59c"
+    },
+    "Я": {
+      "file_tag": "U+042F",
+      "char_id": 32,
+      "unicode": 1071,
+      "source": "original",
+      "svg": "svg/U+042F.svg",
+      "png": "png/U+042F.png",
+      "svg_sha256": "a6e8d4451b2fd4821eed104adec8eee9be108802464fde2f71b2612080a4934d",
+      "png_sha256": "391cfcb60515dd56257314a7989b07390fe447add630eb03a0ad1c9226088193"
     }
   }
 }
