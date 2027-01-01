@@ -14,9 +14,11 @@
 Большинство современных решений в этой области — растровые img2img- и style-transfer-модели (FontDiffuser, MX-Font, LF-Font, VQ-Font, zi2zi). Все они работают по принципу переноса текстуры: требуют заранее подобрать нейтральный «скелетный» символ (Content Image) и натягивают на него стиль референса. Если пропорции донора не совпадают с восстанавливаемым шрифтом, диффузия или GAN искажают геометрию знака и требуют последующей растровой трассировки.
 DeepVecFont-v2 Local CLI решает задачу иначе:
 
-* Прямая генерация вектора (кривых Безье) без промежуточного растра и трассировки, с выводом сразу в валидный .ttf / .otf.
+* Прямая генерация вектора (кривых Безье) без промежуточного растра и трассировки, с выводом сразу в валидный `.ttf` / `.otf`.
 * Работа без «скелета-донора»: модель восстанавливает пропорции, ширину и форму недостающих букв исключительно по 4–8 имеющимся опорным глифам из латентного пространства.
-* Роль в пайплайне реставратора: нейросеть выступает как «визуальный компас», помогая дизайнеру уловить характер и пластику недостающих букв без отсебятины. Для коммерческого уровня чистый контур для продакшена всё равно строится параметрически или по модульной скелетной сетке (как в Metafont / параметрических инструментах Fontra, Glyphs или RoboFont).
+* Роль в пайплайне реставратора: нейросеть выступает как «визуальный компас», помогая дизайнеру уловить характер и пластику недостающих букв без отсебятины.
+
+Для коммерческого уровня чистый контур для продакшена всё равно строится параметрически или по модульной скелетной сетке. В профессиональной среде параметры шрифта предварительно измеряют скриптовыми обвязками на базе `fontTools` или плагинами внутри редакторов — например, FontAudit / Glyph Inspector в FontLab, StemPlow / Show Stems в Glyphs, а также `fontbakery` / `ttfautohint` из Google Fonts; они автоматически вычисляют толщину основного штамба (stem), толщину волосяного штриха (hairline), угол наклона италика (`italicAngle`), высоту строчных (`x-height`), выносные элементы и величину оптических свесов (overshoot). Затем дизайнер строит в Illustrator только центральный скелет (однолинейный контур) будущей буквы и задаёт вычисленные параметры пера/штриха — и в дело вступают параметрические движки: классический METAFONT Дональда Кнута, его современные наследники вроде Metaflop / Fontra или плагины «обводки по скелету» (Noodler / BroadNib в Glyphs и расширение Expand Stroke / Width Tool в Illustrator с последующей чисткой узлов в FontForge). Нейросетевой результат в этом пайплайне остаётся «визуальным компасом», а финальная геометрия знака собирается уже параметрически.
 
 **Связка с векторной реконструкцией (VecFontSDF):** при генерации DeepVecFont-v2 создаёт серию вариантов для каждой буквы, позволяя выбрать наиболее удачный по пластике глиф — даже если его первичный векторный контур содержит артефакты. Такой отобранный образец можно дополнительно прогнать через [VecFontSDF](https://github.com/ymxbj/VecFontSDF) — модель на базе полей знаковых расстояний (SDF), которая выступает как умный «трассировщик-реконструктор» и преобразует растровое изображение конкретной буквы в чистые квадратичные кривые Безье гораздо аккуратнее классического Potrace.
 
@@ -51,7 +53,7 @@ DeepVecFont-v2 Local CLI решает задачу иначе:
 ## Установка
 
 1. Установите системные утилиты (должны быть в `PATH`):
-   - **FontForge**: winget install -e --id FontForge.FontForge
+   - **FontForge**: `winget install -e --id FontForge.FontForge`
    - **Potrace** (нужен для режима изображений): https://potrace.sourceforge.net/ (или `brew install potrace` / `sudo apt-get install potrace`)
 2. Установите Python-пакеты:
    ```bash
@@ -67,7 +69,7 @@ python dvf2_font_restore_cli.py -i incomplete.ttf -o restored.ttf --ckpt 600.ckp
 ```
 
 ```bash
-python dvf2_font_restore_cli.py -i incomplete.ttf -o restored_cyrillic.ttf --script cyrillic  --ckpt 80_2800.ckpt
+python dvf2_font_restore_cli.py -i incomplete.ttf -o restored_cyrillic.ttf --script cyrillic --ckpt 80_2800.ckpt
 ```
 
 ### 2. Генерация по папке с изображениями (например, карты Таро)
@@ -151,9 +153,11 @@ DeepVecFont-v2 Local CLI solves the task differently:
 
 * Direct vector generation (Bézier curves) without an intermediate raster or tracing, outputting directly to a valid `.ttf` / `.otf`.
 * Operation without a donor skeleton: the model restores proportions, width, and shape of missing letters solely from 4–8 available reference glyphs in latent space.
-* Role in the restorer's pipeline: the neural network acts as a “visual compass,” helping the designer capture the character and plasticity of the missing letters without arbitrary invention. For commercial production quality, a clean outline is still built parametrically or on a modular skeleton grid (as in Metafont / parametric tools Fontra, Glyphs, or RoboFont).
+* Role in the restorer's pipeline: the neural network acts as a “visual compass,” helping the designer capture the character and plasticity of the missing letters without arbitrary invention.
 
-**Link with vector reconstruction (VecFontSDF):** during generation, DeepVecFont-v2 creates a series of variants for each letter, allowing you to choose the glyph with the best plastic character—even if its initial vector outline contains artifacts. Such a selected sample can additionally be passed through [VecFontSDF](https://github.com/ymxbj/VecFontSDF)—an SDF-based model that acts as a smart “tracer-reconstructor” and converts a raster image of a specific letter into clean quadratic Bézier curves much more accurately than classic Potrace.
+For production-grade work, a clean outline is still built parametrically or on a modular skeleton grid. In professional practice, font parameters are first measured with script wrappers based on `fontTools` or editor plugins — for example, FontAudit / Glyph Inspector in FontLab, StemPlow / Show Stems in Glyphs, or Google Fonts' `fontbakery` / `ttfautohint`; they automatically calculate the main stem thickness, hairline thickness, italic angle (`italicAngle`), x-height, extenders, and optical overshoot. The designer then draws only the central skeleton (a single-line contour) of the future letter in Illustrator and sets the calculated pen/stroke parameters; at that point parametric engines take over: Donald Knuth's classic METAFONT, its modern successors such as Metaflop / Fontra, or skeleton-outline plugins (Noodler / BroadNib in Glyphs and Expand Stroke / Width Tool in Illustrator, followed by node cleanup in FontForge). In this pipeline, the neural-network result remains a “visual compass,” while the final geometry of the character is assembled parametrically.
+
+**Link with vector reconstruction (VecFontSDF):** during generation, DeepVecFont-v2 creates a series of variants for each letter, allowing you to choose the glyph with the best plastic character — even if its initial vector outline contains artifacts. Such a selected sample can additionally be passed through [VecFontSDF](https://github.com/ymxbj/VecFontSDF) — an SDF-based model that acts as a smart “tracer-reconstructor” and converts a raster image of a specific letter into clean quadratic Bézier curves much more accurately than classic Potrace.
 
 > **Important:** this project does **not** contain an original copy of [deepvecfont-v2](https://github.com/yizhiwang96/deepvecfont-v2), but a **modified version adapted for Windows** (`dvf2_font_restore_cli.py` — the script works without FontForge entirely on `fontTools`, single-threaded `data_utils` launch, NumPy 2.x support, compatibility patches, accelerated point redraw of individual letters, diagnostics of stuck contours, and enhanced TTF/OTF export for Windows Font Viewer / DirectWrite).
 
@@ -186,7 +190,7 @@ For Cyrillic, use checkpoint [`80_2800.ckpt`](https://github.com/vasiliypavlov/f
 ## Installation
 
 1. Install system utilities (they must be in `PATH`):
-   - **FontForge**: winget install -e --id FontForge.FontForge
+   - **FontForge**: `winget install -e --id FontForge.FontForge`
    - **Potrace** (needed for image mode): https://potrace.sourceforge.net/ (or `brew install potrace` / `sudo apt-get install potrace`)
 2. Install Python packages:
    ```bash
@@ -202,7 +206,7 @@ python dvf2_font_restore_cli.py -i incomplete.ttf -o restored.ttf --ckpt 600.ckp
 ```
 
 ```bash
-python dvf2_font_restore_cli.py -i incomplete.ttf -o restored_cyrillic.ttf --script cyrillic  --ckpt 80_2800.ckpt
+python dvf2_font_restore_cli.py -i incomplete.ttf -o restored_cyrillic.ttf --script cyrillic --ckpt 80_2800.ckpt
 ```
 
 ### 2. Generation from a folder of images (e.g., Tarot cards)
