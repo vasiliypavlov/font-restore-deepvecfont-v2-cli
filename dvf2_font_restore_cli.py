@@ -716,6 +716,46 @@ def _apply_affine(pt, mat):
     return (a * x + c * y + e, b * x + d * y + f)
 
 
+def _sanitize_svg_text(raw: str) -> str:
+    """
+    Очищает SVG от распространённого бага DeepVecFont-v2 (junk after document element):
+    склеенных друг за другом документов <svg>...</svg><svg>...</svg> или мусора после </svg>.
+    Если исходный XML уже валиден, возвращает его без изменений.
+    """
+    import xml.etree.ElementTree as ET
+
+    text = (raw or "").lstrip("\ufeff").strip()
+    if not text:
+        return text
+    try:
+        ET.fromstring(text)
+        return text
+    except ET.ParseError:
+        pass
+
+    blocks = re.findall(r"<svg\b[^>]*>.*?</svg>", text, flags=re.IGNORECASE | re.DOTALL)
+    # При склейке нескольких <svg> (например, дозапись в *_wo_refine.svg) берём последний валидный блок
+    for blk in reversed(blocks):
+        try:
+            ET.fromstring(blk)
+            return blk
+        except ET.ParseError:
+            continue
+
+    # Запасной вариант: обрезаем хвост после первого </svg> или оборачиваем голый текст до закрытия
+    end_idx = text.lower().find("</svg>")
+    if end_idx != -1:
+        start_idx = text.lower().find("<svg")
+        if start_idx != -1 and start_idx < end_idx:
+            return text[start_idx : end_idx + len("</svg>")]
+    return text
+
+
+def _read_clean_svg_text(svg_path: str) -> str:
+    raw = open(svg_path, "r", encoding="utf-8", errors="ignore").read()
+    return _sanitize_svg_text(raw)
+
+
 def parse_svg_contours(svg_path: str) -> Tuple[List[List[Tuple]], Tuple[float, float, float, float]]:
     """
     Парсит SVG в список замкнутых контуров из команд:
@@ -728,8 +768,8 @@ def parse_svg_contours(svg_path: str) -> Tuple[List[List[Tuple]], Tuple[float, f
     """
     import xml.etree.ElementTree as ET
 
-    tree = ET.parse(svg_path)
-    root = tree.getroot()
+    clean_xml = _read_clean_svg_text(svg_path)
+    root = ET.fromstring(clean_xml)
 
     vb_str = root.attrib.get("viewBox") or root.attrib.get("viewbox")
     if vb_str:
@@ -1242,7 +1282,7 @@ def render_svg_to_gray(
     try:
         import cairosvg  # type: ignore
 
-        raw = open(svg_path, "r", encoding="utf-8", errors="ignore").read()
+        raw = _read_clean_svg_text(svg_path)
         rule = "evenodd" if fill_rule == "evenodd" else "nonzero"
         if "fill-rule=" in raw:
             raw = re.sub(r'fill-rule="[^"]*"', f'fill-rule="{rule}"', raw)
@@ -3718,7 +3758,11 @@ def score_and_select_candidates(
 
         rendered: List[Tuple[int, str, np.ndarray, np.ndarray]] = []
         for s_idx, svg_p in items:
-            gray = render_svg_to_gray(svg_p, size=96, fill_rule=fill_rule)
+            try:
+                gray = render_svg_to_gray(svg_p, size=96, fill_rule=fill_rule)
+            except Exception as exc:
+                log(f"      [пропуск] Не удалось прочитать SVG {os.path.basename(svg_p)}: {exc}")
+                gray = np.full((96, 96), 255, dtype=np.uint8)
             masks_cache[svg_p] = gray
             ink = gray < 180
             rendered.append((s_idx, svg_p, gray, ink))
@@ -5451,8 +5495,9 @@ def export_candidates_folder(
                 f_stem = f"{seq_num:0{width}d}-{v_lbl}-{tag}"
                 dst_svg = os.path.join(svg_dir, f"{f_stem}.svg")
                 dst_png = os.path.join(png_dir, f"{f_stem}.png")
-                if os.path.abspath(src_svg) != os.path.abspath(dst_svg):
-                    shutil.copy2(src_svg, dst_svg)
+                clean_svg = _read_clean_svg_text(src_svg)
+                with open(dst_svg, "w", encoding="utf-8") as _f_svg:
+                    _f_svg.write(clean_svg)
                 exported_svgs += 1
                 if _render_char_png_from_svg(dst_svg, dst_png, fill_rule=fill_rule, size=CANVAS_SIZE):
                     exported_pngs += 1
@@ -5463,8 +5508,9 @@ def export_candidates_folder(
                 f_stem = f"{seq_num:0{width}d}-{tag}"
                 dst_svg = os.path.join(svg_dir, f"{f_stem}.svg")
                 dst_png = os.path.join(png_dir, f"{f_stem}.png")
-                if os.path.abspath(src_svg) != os.path.abspath(dst_svg):
-                    shutil.copy2(src_svg, dst_svg)
+                clean_svg = _read_clean_svg_text(src_svg)
+                with open(dst_svg, "w", encoding="utf-8") as _f_svg:
+                    _f_svg.write(clean_svg)
                 exported_svgs += 1
                 if _render_char_png_from_svg(dst_svg, dst_png, fill_rule=fill_rule, size=CANVAS_SIZE):
                     exported_pngs += 1
